@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sanctuary Spa — Asistente Operativo</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #f4f1ea; color: #2c2a29; display: flex; justify-content: center; height: 100vh; }
+    .app { width: 100%; max-width: 600px; background: #fff; display: flex; flex-direction: column; height: 100vh; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+    header { background: #2c3e35; color: #f4f1ea; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; }
+    header h1 { margin: 0; font-size: 1.05rem; font-weight: 600; }
+    .auth-bar { padding: 10px 14px; background: #ebe6dc; display: flex; gap: 8px; align-items: center; font-size: 0.9rem; }
+    .auth-bar input { flex: 1; padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; }
+    .chat { flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .msg { max-width: 82%; padding: 10px 14px; border-radius: 12px; line-height: 1.45; white-space: pre-wrap; font-size: 0.95rem; }
+    .msg.user { align-self: flex-end; background: #2c3e35; color: #fff; border-bottom-right-radius: 2px; }
+    .msg.bot { align-self: flex-start; background: #f0ece3; color: #2c2a29; border-bottom-left-radius: 2px; }
+    .composer { padding: 12px; border-top: 1px solid #e5e0d5; display: flex; gap: 8px; align-items: center; background: #faf8f5; }
+    .composer input { flex: 1; padding: 10px 12px; border: 1px solid #ccc; border-radius: 20px; outline: none; }
+    button { border: none; border-radius: 20px; padding: 10px 16px; cursor: pointer; font-weight: 600; }
+    .btn-send { background: #2c3e35; color: #fff; }
+    .btn-mic { background: #c89f65; color: #fff; min-width: 44px; }
+    .btn-mic.recording { background: #c0392b; animation: pulse 1s infinite; }
+    @keyframes pulse { 50% { opacity: 0.6; } }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>Sanctuary Spa — Asistente IA</h1>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <button id="ttsToggle" type="button" style="padding:4px 10px;font-size:0.8rem;background:#c89f65;color:#fff;" aria-pressed="true">🔊 Voz: ON</button>
+        <span id="status" style="font-size:0.8rem;opacity:0.85;">Listo</span>
+      </div>
+    </header>
+    <div class="auth-bar">
+      <label for="phone">Teléfono:</label>
+      <input id="phone" type="tel" value="18293861346" placeholder="Ej: 18293861346" />
+    </div>
+    <div class="chat" id="chat" aria-live="polite">
+      <div class="msg bot">Hola. Escribe tu consulta o mantén/presiona el micrófono para enviar una nota de voz.</div>
+    </div>
+    <div class="composer">
+      <input id="textInput" type="text" placeholder="Escribe un mensaje..." />
+      <button class="btn-mic" id="micBtn" title="Grabar nota de voz">🎤</button>
+      <button class="btn-send" id="sendBtn">Enviar</button>
+    </div>
+  </div>
+
+  <script>
+    const chatEl = document.getElementById("chat");
+    const phoneEl = document.getElementById("phone");
+    const textEl = document.getElementById("textInput");
+    const sendBtn = document.getElementById("sendBtn");
+    const micBtn = document.getElementById("micBtn");
+    const statusEl = document.getElementById("status");
+    const ttsToggle = document.getElementById("ttsToggle");
+
+    let ttsEnabled = true;
+    let mediaRecorder = null;
+    let audioChunks = [];
+
+    ttsToggle.addEventListener("click", () => {
+      ttsEnabled = !ttsEnabled;
+      ttsToggle.textContent = ttsEnabled ? "🔊 Voz: ON" : "🔇 Voz: OFF";
+      ttsToggle.setAttribute("aria-pressed", String(ttsEnabled));
+      if (!ttsEnabled && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    });
+
+    function speakText(text) {
+      if (!ttsEnabled || !("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = "es-ES";
+      utterance.rate = 1.0;
+      window.speechSynthesis.speak(utterance);
+    }
+
+    function addMsg(text, role) {
+      const div = document.createElement("div");
+      div.className = `msg ${role}`;
+      div.textContent = text;
+      chatEl.appendChild(div);
+      chatEl.scrollTop = chatEl.scrollHeight;
+      if (role === "bot") {
+        speakText(text);
+      }
+    }
+
+    async function sendText() {
+      const mensaje = textEl.value.trim();
+      const telefono = phoneEl.value.trim();
+      if (!mensaje || !telefono) return;
+      addMsg(mensaje, "user");
+      textEl.value = "";
+      statusEl.textContent = "Pensando...";
+      try {
+        const res = await fetch("/test-chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ telefono, mensaje })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Error");
+        addMsg(data.respuesta, "bot");
+      } catch (err) {
+        addMsg("Error: " + err.message, "bot");
+      } finally {
+        statusEl.textContent = "Listo";
+      }
+    }
+
+    sendBtn.addEventListener("click", sendText);
+    textEl.addEventListener("keydown", (e) => { if (e.key === "Enter") sendText(); });
+
+    micBtn.addEventListener("click", async () => {
+      if (mediaRecorder && mediaRecorder.state === "recording") {
+        mediaRecorder.stop();
+        micBtn.classList.remove("recording");
+        micBtn.textContent = "🎤";
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioChunks = [];
+        mediaRecorder = new MediaRecorder(stream);
+        mediaRecorder.ondataavailable = (e) => audioChunks.push(e.data);
+        mediaRecorder.onstop = async () => {
+          stream.getTracks().forEach(t => t.stop());
+          const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || "audio/webm" });
+          const form = new FormData();
+          form.append("telefono", phoneEl.value.trim());
+          form.append("audio", blob, "nota_voz.webm");
+          addMsg("🎤 Nota de voz enviada...", "user");
+          statusEl.textContent = "Procesando audio...";
+          try {
+            const res = await fetch("/test-audio", { method: "POST", body: form });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || "Error");
+            addMsg(data.respuesta, "bot");
+          } catch (err) {
+            addMsg("Error: " + err.message, "bot");
+          } finally {
+            statusEl.textContent = "Listo";
+          }
+        };
+        mediaRecorder.start();
+        micBtn.classList.add("recording");
+        micBtn.textContent = "⏹";
+      } catch (err) {
+        addMsg("No se pudo acceder al micrófono: " + err.message, "bot");
+      }
+    });
+  </script>
+</body>
+</html>
