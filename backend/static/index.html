@@ -62,8 +62,8 @@
   <div class="welcome-overlay" id="welcomeOverlay" style="display:none;">
     <div class="welcome-card">
       <h2>Sanctuary Spa</h2>
-      <p>Escribe tu nombre para entrar al chat</p>
-      <input id="welcomeNameInput" type="text" placeholder="Ej: Richard" />
+      <p>Ingresa tu número de teléfono para entrar</p>
+      <input id="welcomeNameInput" type="tel" placeholder="Ej: 18298998152" />
       <button id="welcomeEnterBtn" type="button">Entrar</button>
     </div>
   </div>
@@ -104,26 +104,49 @@
       welcomeOverlay.style.display = "none";
     }
 
-    if (savedName) {
-      showUserBadge(savedName);
+    if (savedTel && localStorage.getItem("spa_nombre")) {
+      showUserBadge(localStorage.getItem("spa_nombre"));
+    } else if (urlTel) {
+      localStorage.setItem("spa_telefono", urlTel.trim());
+      phoneEl.value = urlTel.trim();
+      welcomeOverlay.style.display = "none";
     } else {
       welcomeOverlay.style.display = "flex";
     }
 
-    function enterWithName() {
-      const name = welcomeNameInput.value.trim();
-      if (!name) return;
-      showUserBadge(name);
-      textEl.focus();
+    async function enterWithPhone() {
+      const tel = welcomeNameInput.value.trim();
+      if (!tel) return;
+      localStorage.setItem("spa_telefono", tel);
+      phoneEl.value = tel;
+      welcomeOverlay.style.display = "none";
+      statusEl.textContent = "Conectando...";
+      try {
+        const res = await fetch("/test-chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ telefono: tel, mensaje: "Hola" })
+        });
+        const data = await res.json();
+        if (res.ok && data.usuario) {
+          showUserBadge(data.usuario);
+          addMsg(data.respuesta, "bot");
+        }
+      } catch (e) {
+      } finally {
+        statusEl.textContent = "Listo";
+        textEl.focus();
+      }
     }
 
-    welcomeEnterBtn.addEventListener("click", enterWithName);
+    welcomeEnterBtn.addEventListener("click", enterWithPhone);
     welcomeNameInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") enterWithName();
+      if (e.key === "Enter") enterWithPhone();
     });
 
     changeUserBtn.addEventListener("click", () => {
       localStorage.removeItem("spa_nombre");
+      localStorage.removeItem("spa_telefono");
       welcomeNameInput.value = "";
       welcomeOverlay.style.display = "flex";
       welcomeNameInput.focus();
