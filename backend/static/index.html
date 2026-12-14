@@ -6,19 +6,22 @@
   <title>Sanctuary Spa — Asistente Operativo</title>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: #f4f1ea; color: #2c2a29; display: flex; justify-content: center; height: 100vh; }
-    .app { width: 100%; max-width: 600px; background: #fff; display: flex; flex-direction: column; height: 100vh; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
-    header { background: #2c3e35; color: #f4f1ea; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; }
-    header h1 { margin: 0; font-size: 1.05rem; font-weight: 600; }
-    .auth-bar { padding: 10px 14px; background: #ebe6dc; display: flex; gap: 8px; align-items: center; font-size: 0.9rem; }
-    .auth-bar input { flex: 1; padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; }
-    .chat { flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
-    .msg { max-width: 82%; padding: 10px 14px; border-radius: 12px; line-height: 1.45; white-space: pre-wrap; font-size: 0.95rem; }
+    body { margin: 0; background: #f4f1ea; color: #2c2a29; display: flex; justify-content: center; height: 100dvh; overflow: hidden; }
+    .app { width: 100%; max-width: 600px; background: #fff; display: flex; flex-direction: column; height: 100dvh; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+    header { background: #2c3e35; color: #f4f1ea; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; gap: 8px; }
+    header h1 { margin: 0; font-size: 1rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .auth-bar { padding: 8px 12px; background: #ebe6dc; display: flex; gap: 8px; align-items: center; font-size: 0.9rem; flex-shrink: 0; }
+    .auth-bar input { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; }
+    .chat { flex: 1; min-height: 0; padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .msg { max-width: 85%; padding: 10px 14px; border-radius: 12px; line-height: 1.45; white-space: pre-wrap; font-size: 0.95rem; word-break: break-word; }
     .msg.user { align-self: flex-end; background: #2c3e35; color: #fff; border-bottom-right-radius: 2px; }
     .msg.bot { align-self: flex-start; background: #f0ece3; color: #2c2a29; border-bottom-left-radius: 2px; }
-    .composer { padding: 12px; border-top: 1px solid #e5e0d5; display: flex; gap: 8px; align-items: center; background: #faf8f5; }
-    .composer input { flex: 1; padding: 10px 12px; border: 1px solid #ccc; border-radius: 20px; outline: none; }
-    button { border: none; border-radius: 20px; padding: 10px 16px; cursor: pointer; font-weight: 600; }
+    .msg-audio-controls { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+    .btn-audio { background: #e2dcd0; color: #2c3e35; border: none; border-radius: 12px; padding: 4px 10px; font-size: 0.78rem; font-weight: 600; cursor: pointer; }
+    .btn-audio:active { opacity: 0.8; }
+    .composer { padding: 10px 12px; padding-bottom: max(10px, env(safe-area-inset-bottom)); border-top: 1px solid #e5e0d5; display: flex; gap: 8px; align-items: center; background: #faf8f5; flex-shrink: 0; }
+    .composer input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid #ccc; border-radius: 20px; outline: none; font-size: 16px; }
+    button { border: none; border-radius: 20px; padding: 10px 14px; cursor: pointer; font-weight: 600; flex-shrink: 0; }
     .btn-send { background: #2c3e35; color: #fff; }
     .btn-mic { background: #c89f65; color: #fff; min-width: 44px; }
     .btn-mic.recording { background: #c0392b; animation: pulse 1s infinite; }
@@ -70,10 +73,21 @@
       }
     });
 
-    function speakText(text) {
-      if (!ttsEnabled || !("speechSynthesis" in window)) return;
+    function cleanForSpeech(text) {
+      return text
+        .replace(/[*_`~#>•]/g, "")
+        .replace(/^\s*[-+]\s+/gm, "")
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function speakText(text, force = false) {
+      if ((!ttsEnabled && !force) || !("speechSynthesis" in window)) return;
       window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
+      const cleaned = cleanForSpeech(text);
+      if (!cleaned) return;
+      const utterance = new SpeechSynthesisUtterance(cleaned);
       utterance.lang = "es-ES";
       utterance.rate = 1.0;
       window.speechSynthesis.speak(utterance);
@@ -82,7 +96,43 @@
     function addMsg(text, role) {
       const div = document.createElement("div");
       div.className = `msg ${role}`;
-      div.textContent = text;
+      const body = document.createElement("div");
+      body.textContent = text;
+      div.appendChild(body);
+
+      if (role === "bot") {
+        const controls = document.createElement("div");
+        controls.className = "msg-audio-controls";
+
+        const pauseBtn = document.createElement("button");
+        pauseBtn.type = "button";
+        pauseBtn.className = "btn-audio";
+        pauseBtn.textContent = "⏸ Pausar";
+        pauseBtn.addEventListener("click", () => {
+          if (!("speechSynthesis" in window)) return;
+          if (window.speechSynthesis.paused) {
+            window.speechSynthesis.resume();
+            pauseBtn.textContent = "⏸ Pausar";
+          } else if (window.speechSynthesis.speaking) {
+            window.speechSynthesis.pause();
+            pauseBtn.textContent = "▶ Reanudar";
+          }
+        });
+
+        const replayBtn = document.createElement("button");
+        replayBtn.type = "button";
+        replayBtn.className = "btn-audio";
+        replayBtn.textContent = "🔁 Repetir";
+        replayBtn.addEventListener("click", () => {
+          pauseBtn.textContent = "⏸ Pausar";
+          speakText(text, true);
+        });
+
+        controls.appendChild(pauseBtn);
+        controls.appendChild(replayBtn);
+        div.appendChild(controls);
+      }
+
       chatEl.appendChild(div);
       chatEl.scrollTop = chatEl.scrollHeight;
       if (role === "bot") {
