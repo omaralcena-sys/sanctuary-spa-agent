@@ -57,8 +57,21 @@ def obtener_usuario_autorizado(telefono: str) -> dict[str, Any] | None:
     return res.data[0] if res.data else None
 
 
+def obtener_conocimiento_markdown() -> str:
+    """Lee todos los archivos Markdown de la carpeta knowledge/."""
+    knowledge_dir = Path(__file__).parent.parent / "knowledge"
+    if not knowledge_dir.exists():
+        return ""
+    partes = []
+    for md_file in sorted(knowledge_dir.glob("*.md")):
+        contenido = md_file.read_text(encoding="utf-8").strip()
+        if contenido:
+            partes.append(f"### {md_file.name}\n{contenido}")
+    return "\n\n".join(partes)
+
+
 def obtener_contexto_spa() -> str:
-    """Consulta el catálogo de servicios e inventario actual en Supabase."""
+    """Consulta el catálogo de servicios, inventario y manuales en knowledge/."""
     if not supabase_client:
         return "Base de datos no configurada."
     servicios = (
@@ -73,7 +86,12 @@ def obtener_contexto_spa() -> str:
         .limit(50)
         .execute()
     )
-    return f"Servicios: {servicios.data}\nInventario: {inventario.data}"
+    conocimiento = obtener_conocimiento_markdown()
+    return (
+        f"Servicios: {servicios.data}\n"
+        f"Inventario: {inventario.data}\n\n"
+        f"Manuales y Protocolos:\n{conocimiento}"
+    )
 
 
 def generar_respuesta_ia(usuario: dict[str, Any], mensaje: str, contexto: str) -> str:
