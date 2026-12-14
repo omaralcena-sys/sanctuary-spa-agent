@@ -114,8 +114,14 @@
       welcomeOverlay.style.display = "flex";
     }
 
+    function normalizePhone(raw) {
+      const digits = raw.replace(/\D/g, "");
+      if (digits.length === 10) return "1" + digits;
+      return digits;
+    }
+
     async function enterWithPhone() {
-      const tel = welcomeNameInput.value.trim();
+      const tel = normalizePhone(welcomeNameInput.value.trim());
       if (!tel) return;
       localStorage.setItem("spa_telefono", tel);
       phoneEl.value = tel;
