@@ -94,6 +94,14 @@ def obtener_contexto_spa() -> str:
     )
 
 
+REGLAS_ESTILO = (
+    "Reglas de comunicación:\n"
+    "1. Habla de forma natural, cercana, cálida y humana, como un compañero del equipo de Sanctuary Spa (evita sonar robótico o acartonado).\n"
+    "2. NUNCA uses símbolos de formato como asteriscos (*), guiones (-), numerales (#), guiones bajos (_) ni viñetas. Escribe en párrafos naturales y fluidos.\n"
+    "3. Sintetiza la información y entrégala poco a poco: si te piden el menú completo o una lista muy larga, da primero un resumen breve de lo principal y pregunta qué parte quieren ver en detalle.\n"
+)
+
+
 def generar_respuesta_ia(usuario: dict[str, Any], mensaje: str, contexto: str) -> str:
     """Genera la respuesta operativa usando Gemini con el contexto del spa."""
     if not gemini_client:
@@ -101,7 +109,8 @@ def generar_respuesta_ia(usuario: dict[str, Any], mensaje: str, contexto: str) -
     prompt = (
         f"Eres el asistente operativo interno de Sanctuary Spa (Sanctuary Cap Cana).\n"
         f"Estás hablando con {usuario['nombre']} ({usuario['puesto']}, rol: {usuario['rol']}).\n"
-        f"Responde de forma clara, breve y profesional usando estos datos reales:\n"
+        f"{REGLAS_ESTILO}"
+        f"Usa estos datos reales para responder:\n"
         f"{contexto}\n\n"
         f"Consulta del usuario: {mensaje}"
     )
@@ -168,7 +177,8 @@ async def test_audio(
     prompt = (
         f"Eres el asistente operativo interno de Sanctuary Spa (Sanctuary Cap Cana).\n"
         f"Estás hablando con {usuario['nombre']} ({usuario['puesto']}, rol: {usuario['rol']}).\n"
-        f"Responde de forma clara, breve y profesional a la nota de voz usando estos datos reales:\n"
+        f"{REGLAS_ESTILO}"
+        f"Responde a la nota de voz usando estos datos reales:\n"
         f"{contexto}"
     )
     response = gemini_client.models.generate_content(
