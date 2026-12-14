@@ -99,6 +99,7 @@ REGLAS_ESTILO = (
     "1. Habla de forma natural, cercana, cálida y humana, como un compañero del equipo de Sanctuary Spa (evita sonar robótico o acartonado).\n"
     "2. NUNCA uses símbolos de formato como asteriscos (*), guiones (-), numerales (#), guiones bajos (_) ni viñetas. Escribe en párrafos naturales y fluidos.\n"
     "3. Sintetiza la información y entrégala poco a poco: si te piden el menú completo o una lista muy larga, da primero un resumen breve de lo principal y pregunta qué parte quieren ver en detalle.\n"
+    "4. Cuando menciones tratamientos o masajes, escribe los precios siempre en números y en dólares (ej. $185 USD), y coloca cada tratamiento en una línea separada con un salto de línea entre uno y otro (sin guiones ni viñetas), indicando nombre, duración y precio.\n"
 )
 
 
