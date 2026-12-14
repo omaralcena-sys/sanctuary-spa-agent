@@ -37,9 +37,11 @@
         <span id="status" style="font-size:0.8rem;opacity:0.85;">Listo</span>
       </div>
     </header>
-    <div class="auth-bar">
-      <label for="phone">Teléfono:</label>
-      <input id="phone" type="tel" value="18293861346" placeholder="Ej: 18293861346" />
+    <div class="auth-bar" id="authBar">
+      <span id="userBadge" style="display:none;flex:1;font-weight:600;color:#2c3e35;"></span>
+      <button id="changeUserBtn" type="button" style="display:none;padding:4px 10px;font-size:0.78rem;background:#d6cfc2;color:#2c2a29;">Cambiar</button>
+      <label id="phoneLabel" for="phone">Teléfono:</label>
+      <input id="phone" type="tel" value="" placeholder="Ingresa tu teléfono (ej: 18298998152)" />
     </div>
     <div class="chat" id="chat" aria-live="polite">
       <div class="msg bot">Hola, ¿cómo te puedo ayudar?</div>
@@ -59,6 +61,47 @@
     const micBtn = document.getElementById("micBtn");
     const statusEl = document.getElementById("status");
     const ttsToggle = document.getElementById("ttsToggle");
+    const userBadge = document.getElementById("userBadge");
+    const changeUserBtn = document.getElementById("changeUserBtn");
+    const phoneLabel = document.getElementById("phoneLabel");
+
+    const params = new URLSearchParams(window.location.search);
+    const urlTel = params.get("tel");
+    if (urlTel) {
+      localStorage.setItem("spa_telefono", urlTel.trim());
+      localStorage.removeItem("spa_nombre");
+    }
+
+    const savedTel = localStorage.getItem("spa_telefono") || "18293861346";
+    const savedName = localStorage.getItem("spa_nombre") || "";
+    phoneEl.value = savedTel;
+
+    function showUserBadge(nombre) {
+      if (!nombre) return;
+      localStorage.setItem("spa_nombre", nombre);
+      userBadge.textContent = "👤 " + nombre;
+      userBadge.style.display = "inline-block";
+      changeUserBtn.style.display = "inline-block";
+      phoneLabel.style.display = "none";
+      phoneEl.style.display = "none";
+    }
+
+    if (savedName) {
+      showUserBadge(savedName);
+    }
+
+    changeUserBtn.addEventListener("click", () => {
+      userBadge.style.display = "none";
+      changeUserBtn.style.display = "none";
+      phoneLabel.style.display = "inline-block";
+      phoneEl.style.display = "block";
+      phoneEl.focus();
+    });
+
+    phoneEl.addEventListener("change", () => {
+      localStorage.setItem("spa_telefono", phoneEl.value.trim());
+      localStorage.removeItem("spa_nombre");
+    });
 
     let ttsEnabled = true;
     let mediaRecorder = null;
@@ -155,6 +198,8 @@
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Error");
+        localStorage.setItem("spa_telefono", telefono);
+        if (data.usuario) showUserBadge(data.usuario);
         addMsg(data.respuesta, "bot");
       } catch (err) {
         addMsg("Error: " + err.message, "bot");
