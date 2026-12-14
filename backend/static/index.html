@@ -22,6 +22,12 @@
     .composer { padding: 10px 12px; padding-bottom: max(10px, env(safe-area-inset-bottom)); border-top: 1px solid #e5e0d5; display: flex; gap: 8px; align-items: center; background: #faf8f5; flex-shrink: 0; }
     .composer input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid #ccc; border-radius: 20px; outline: none; font-size: 16px; }
     button { border: none; border-radius: 20px; padding: 10px 14px; cursor: pointer; font-weight: 600; flex-shrink: 0; }
+    .welcome-overlay { position: fixed; inset: 0; background: rgba(44, 62, 53, 0.85); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 100; }
+    .welcome-card { background: #fff; padding: 24px; border-radius: 16px; width: 100%; max-width: 360px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); text-align: center; }
+    .welcome-card h2 { margin: 0 0 8px; color: #2c3e35; font-size: 1.2rem; }
+    .welcome-card p { margin: 0 0 16px; color: #555; font-size: 0.92rem; }
+    .welcome-card input { width: 100%; padding: 12px; border: 1px solid #ccc; border-radius: 10px; font-size: 16px; margin-bottom: 12px; outline: none; }
+    .welcome-card button { width: 100%; background: #2c3e35; color: #fff; padding: 12px; font-size: 1rem; border-radius: 10px; }
     .btn-send { background: #2c3e35; color: #fff; }
     .btn-mic { background: #c89f65; color: #fff; min-width: 44px; }
     .btn-mic.recording { background: #c0392b; animation: pulse 1s infinite; }
@@ -53,6 +59,15 @@
     </div>
   </div>
 
+  <div class="welcome-overlay" id="welcomeOverlay" style="display:none;">
+    <div class="welcome-card">
+      <h2>Sanctuary Spa</h2>
+      <p>Escribe tu nombre para entrar al chat</p>
+      <input id="welcomeNameInput" type="text" placeholder="Ej: Richard" />
+      <button id="welcomeEnterBtn" type="button">Entrar</button>
+    </div>
+  </div>
+
   <script>
     const chatEl = document.getElementById("chat");
     const phoneEl = document.getElementById("phone");
@@ -64,12 +79,14 @@
     const userBadge = document.getElementById("userBadge");
     const changeUserBtn = document.getElementById("changeUserBtn");
     const phoneLabel = document.getElementById("phoneLabel");
+    const welcomeOverlay = document.getElementById("welcomeOverlay");
+    const welcomeNameInput = document.getElementById("welcomeNameInput");
+    const welcomeEnterBtn = document.getElementById("welcomeEnterBtn");
 
     const params = new URLSearchParams(window.location.search);
     const urlTel = params.get("tel");
     if (urlTel) {
       localStorage.setItem("spa_telefono", urlTel.trim());
-      localStorage.removeItem("spa_nombre");
     }
 
     const savedTel = localStorage.getItem("spa_telefono") || "18293861346";
@@ -84,23 +101,32 @@
       changeUserBtn.style.display = "inline-block";
       phoneLabel.style.display = "none";
       phoneEl.style.display = "none";
+      welcomeOverlay.style.display = "none";
     }
 
     if (savedName) {
       showUserBadge(savedName);
+    } else {
+      welcomeOverlay.style.display = "flex";
     }
 
-    changeUserBtn.addEventListener("click", () => {
-      userBadge.style.display = "none";
-      changeUserBtn.style.display = "none";
-      phoneLabel.style.display = "inline-block";
-      phoneEl.style.display = "block";
-      phoneEl.focus();
+    function enterWithName() {
+      const name = welcomeNameInput.value.trim();
+      if (!name) return;
+      showUserBadge(name);
+      textEl.focus();
+    }
+
+    welcomeEnterBtn.addEventListener("click", enterWithName);
+    welcomeNameInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") enterWithName();
     });
 
-    phoneEl.addEventListener("change", () => {
-      localStorage.setItem("spa_telefono", phoneEl.value.trim());
+    changeUserBtn.addEventListener("click", () => {
       localStorage.removeItem("spa_nombre");
+      welcomeNameInput.value = "";
+      welcomeOverlay.style.display = "flex";
+      welcomeNameInput.focus();
     });
 
     let ttsEnabled = true;
