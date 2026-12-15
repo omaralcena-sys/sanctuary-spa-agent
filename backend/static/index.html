@@ -133,12 +133,37 @@
       welcomeOverlay.style.display = "none";
     }
 
+    function loadChatHistory(tel) {
+      if (!tel) return;
+      try {
+        const raw = localStorage.getItem("spa_chat_" + tel);
+        if (!raw) return;
+        const msgs = JSON.parse(raw);
+        if (!Array.isArray(msgs) || msgs.length === 0) return;
+        chatEl.innerHTML = "";
+        msgs.forEach(m => addMsg(m.text, m.role, true));
+      } catch (e) {}
+    }
+
+    function saveChatMessage(tel, text, role) {
+      if (!tel) return;
+      try {
+        const key = "spa_chat_" + tel;
+        const msgs = JSON.parse(localStorage.getItem(key) || "[]");
+        msgs.push({ text, role });
+        if (msgs.length > 50) msgs.splice(0, msgs.length - 50);
+        localStorage.setItem(key, JSON.stringify(msgs));
+      } catch (e) {}
+    }
+
     if (savedTel && localStorage.getItem("spa_nombre")) {
       showUserBadge(localStorage.getItem("spa_nombre"));
+      loadChatHistory(savedTel);
     } else if (urlTel) {
       localStorage.setItem("spa_telefono", urlTel.trim());
       phoneEl.value = urlTel.trim();
       welcomeOverlay.style.display = "none";
+      loadChatHistory(urlTel.trim());
     } else {
       welcomeOverlay.style.display = "flex";
     }
@@ -220,7 +245,7 @@
       window.speechSynthesis.speak(utterance);
     }
 
-    function addMsg(text, role) {
+    function addMsg(text, role, isHistory = false) {
       const div = document.createElement("div");
       div.className = `msg ${role}`;
       const body = document.createElement("div");
@@ -262,8 +287,11 @@
 
       chatEl.appendChild(div);
       chatEl.scrollTop = chatEl.scrollHeight;
-      if (role === "bot") {
-        speakText(text);
+      if (!isHistory) {
+        saveChatMessage(phoneEl.value.trim(), text, role);
+        if (role === "bot") {
+          speakText(text);
+        }
       }
     }
 
