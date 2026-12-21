@@ -82,14 +82,21 @@ def obtener_contexto_spa() -> str:
     )
     inventario = (
         supabase_client.table("inventario_insumos")
-        .select("nombre, tipo, stock_actual, punto_reorden, precio_venta_usd")
-        .limit(50)
+        .select("sku, nombre, tipo, marca, stock_actual, punto_reorden, precio_venta_usd")
+        .limit(500)
+        .execute()
+    )
+    perfiles = (
+        supabase_client.table("perfiles_personal")
+        .select("nombre_persona, contenido")
+        .limit(100)
         .execute()
     )
     conocimiento = obtener_conocimiento_markdown()
     return (
         f"Servicios: {servicios.data}\n"
-        f"Inventario: {inventario.data}\n\n"
+        f"Inventario: {inventario.data}\n"
+        f"Perfiles del Personal: {perfiles.data}\n\n"
         f"Manuales y Protocolos:\n{conocimiento}"
     )
 
