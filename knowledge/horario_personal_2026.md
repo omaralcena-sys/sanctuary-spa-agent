@@ -24,7 +24,7 @@
 | 5224 | Roselina del Rosario | Operaciones / Recepción |
 | 5450 | Paula Jimenez | Front Desk / Recepción |
 | 6102 | Lizbeth Martinez | Operaciones / Recepción |
-| 5375 | Omar Alcena | Supervisor / Administrador Spa |
+| 5375 | Omar Alcena | Vendedor de Spa |
 | 1958 | Keyla Batista Byas | Operaciones / Recepción |
 | 2988 | Olga Rijo Nuñez | Operaciones |
 | 5451 | Melania Mercedes | Almacén Lencería |
