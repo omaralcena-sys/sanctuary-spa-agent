@@ -8,7 +8,7 @@ Fecha de actualización: Diciembre 2026
 | :---- | :---- | :---- |
 | Génesis Daniela Revilla Ortuñez | Gerente de Spa (Spa Manager) | 829-959-2548 (Personal) / 829-344-9816 (Flota Gerentes) |
 | Omar Alcena | Vendedor de Spa | 829-386-1346 |
-| Gelen Ivette Beltré Gil | Recepción / Front Desk | 849-203-3170 |
+| Gelen Ivette Beltré Gil (Helen Beltré) | Asistente de Gerencia de Spa (Asistente de Génesis Revilla) | 849-203-3170 |
 | Roselina del Rosario | Recepción / Front Desk | 809-453-3323 |
 | Keyla Batista Byas | Toallera A / Operaciones | 809-973-5576 |
 | Olga Rijo Núñez | Valet / Operaciones | 849-354-7462 |

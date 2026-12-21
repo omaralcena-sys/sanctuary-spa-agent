@@ -20,7 +20,7 @@
 | Código | Nombre | Área / Notas |
 |---|---|---|
 | 4100 | Genesis Revilla | Administración / Spa Manager |
-| 5248 | Gelen Beltre | Operaciones / Recepción |
+| 5248 | Gelen Beltre (Helen Beltré) | Asistente de Gerencia de Spa (Asistente de Génesis Revilla) |
 | 5224 | Roselina del Rosario | Operaciones / Recepción |
 | 5450 | Paula Jimenez | Front Desk / Recepción |
 | 6102 | Lizbeth Martinez | Operaciones / Recepción |
