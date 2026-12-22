@@ -60,12 +60,73 @@
     .btn-audio { background: #f0f2f5; color: #008069; border: 1px solid #d9e2ec; border-radius: 14px; padding: 4px 11px; font-size: 0.78rem; font-weight: 600; cursor: pointer; }
     .btn-audio:active { background: #e1f3ef; }
 
+    /* Indicador inferior animado estilo WhatsApp cuando el agente está preparando su respuesta */
+    .typing-bubble {
+      align-self: flex-start;
+      background: #ffffff;
+      color: #54656f;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border-top-left-radius: 2px;
+      box-shadow: 0 1px 2px rgba(17, 27, 33, 0.14);
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.86rem;
+      font-weight: 500;
+      max-width: 85%;
+      animation: fadeInUp 0.18s ease-out;
+    }
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .typing-dots { display: inline-flex; align-items: center; gap: 4px; }
+    .typing-dots span {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #00a884;
+      display: block;
+      animation: typingBounce 1.2s infinite ease-in-out;
+    }
+    .typing-dots span:nth-child(2) { animation-delay: 0.18s; }
+    .typing-dots span:nth-child(3) { animation-delay: 0.36s; }
+    @keyframes typingBounce {
+      0%, 60%, 100% { transform: translateY(0); opacity: 0.45; }
+      30% { transform: translateY(-5px); opacity: 1; }
+    }
+
     /* Barra inferior estilo WhatsApp */
     .composer { padding: 8px 10px; padding-bottom: max(8px, env(safe-area-inset-bottom)); display: flex; gap: 8px; align-items: center; background: #f0f2f5; flex-shrink: 0; border-top: 1px solid #e2e5e8; }
     .composer input { flex: 1; min-width: 0; padding: 11px 15px; border: none; border-radius: 24px; outline: none; font-size: 16px; background: #ffffff; color: #111b21; box-shadow: 0 1px 1px rgba(0,0,0,0.06); }
 
-    .btn-circle { width: 48px; height: 48px; padding: 0; border-radius: 50%; border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; color: #ffffff; background: #00a884; box-shadow: 0 2px 6px rgba(0, 168, 132, 0.35); transition: transform 0.12s ease, background 0.15s ease; }
+    .btn-circle { width: 48px; height: 48px; padding: 0; border-radius: 50%; border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; color: #ffffff; background: #00a884; box-shadow: 0 2px 6px rgba(0, 168, 132, 0.35); transition: transform 0.14s ease, background 0.15s ease; }
     .btn-circle:active { transform: scale(0.95); }
+
+    .btn-send-wa {
+      height: 48px;
+      padding: 0 16px;
+      border-radius: 24px;
+      border: none;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      flex-shrink: 0;
+      color: #ffffff;
+      background: #00a884;
+      font-size: 0.92rem;
+      font-weight: 600;
+      box-shadow: 0 2px 6px rgba(0, 168, 132, 0.35);
+      animation: popBtn 0.14s ease-out;
+    }
+    .btn-send-wa:active { transform: scale(0.96); background: #008f6f; }
+    @keyframes popBtn {
+      from { transform: scale(0.86); opacity: 0.7; }
+      to { transform: scale(1); opacity: 1; }
+    }
 
     .btn-mic {
       touch-action: none;
@@ -159,8 +220,9 @@
         </div>
         <span class="rec-hint">Suelta para enviar</span>
       </div>
-      <button class="btn-circle" id="sendBtn" type="button" title="Enviar mensaje" aria-label="Enviar mensaje" style="display:none;">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <button class="btn-send-wa" id="sendBtn" type="button" title="Enviar mensaje" aria-label="Enviar mensaje">
+        <span>Enviar</span>
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
         </svg>
       </button>
@@ -214,6 +276,34 @@
     function formatTimeNow() {
       const d = new Date();
       return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    }
+
+    function showTypingIndicator(customText = "") {
+      hideTypingIndicator();
+      const es = isDominicanPhone(phoneEl.value || "829");
+      const label = customText || (es ? "Escribiendo respuesta..." : "Typing a reply...");
+      const bubble = document.createElement("div");
+      bubble.id = "typingIndicatorBubble";
+      bubble.className = "typing-bubble";
+      bubble.setAttribute("role", "status");
+      bubble.setAttribute("aria-live", "polite");
+
+      const dots = document.createElement("div");
+      dots.className = "typing-dots";
+      dots.innerHTML = "<span></span><span></span><span></span>";
+
+      const txt = document.createElement("span");
+      txt.textContent = label;
+
+      bubble.appendChild(dots);
+      bubble.appendChild(txt);
+      chatEl.appendChild(bubble);
+      chatEl.scrollTop = chatEl.scrollHeight;
+    }
+
+    function hideTypingIndicator() {
+      const existing = document.getElementById("typingIndicatorBubble");
+      if (existing) existing.remove();
     }
 
     function normalizePhone(raw) {
@@ -319,9 +409,10 @@
       localStorage.setItem("spa_telefono", tel);
       localStorage.removeItem("spa_nombre");
       welcomeOverlay.style.display = "none";
-      statusEl.textContent = "Verificando número...";
+      statusEl.textContent = "En línea";
       updatePhoneBtn.disabled = true;
       updatePhoneBtn.textContent = "Validando...";
+      showTypingIndicator(isDominicanPhone(tel) ? "Verificando acceso y conectando..." : "Verifying access...");
 
       try {
         const res = await fetch("/test-chat", {
@@ -330,6 +421,7 @@
           body: JSON.stringify({ telefono: tel, mensaje: "Hola" })
         });
         const data = await res.json();
+        hideTypingIndicator();
         if (res.ok && data.usuario) {
           chatEl.innerHTML = "";
           loadChatHistory(tel);
@@ -345,9 +437,11 @@
           phoneEl.focus();
         }
       } catch (e) {
+        hideTypingIndicator();
         showPhoneEditBar(true);
         showToast("Error de conexión al validar. Intenta Actualizar de nuevo.");
       } finally {
+        hideTypingIndicator();
         statusEl.textContent = "En línea";
         updatePhoneBtn.disabled = false;
         updatePhoneBtn.textContent = "Actualizar";
@@ -481,7 +575,7 @@
       addMsg(mensaje, "user");
       textEl.value = "";
       syncComposerActionButtons();
-      statusEl.textContent = "Escribiendo...";
+      showTypingIndicator(isDominicanPhone(telefono) ? "Escribiendo respuesta..." : "Typing a reply...");
       try {
         const res = await fetch("/test-chat", {
           method: "POST",
@@ -489,6 +583,7 @@
           body: JSON.stringify({ telefono, mensaje })
         });
         const data = await res.json();
+        hideTypingIndicator();
         if (!res.ok) {
           if (res.status === 403) {
             showPhoneEditBar(true);
@@ -501,8 +596,10 @@
         if (data.usuario) showVerifiedUserBar(data.usuario, telefono);
         addMsg(data.respuesta, "bot");
       } catch (err) {
+        hideTypingIndicator();
         addMsg("En este momento estoy reconectando con el sistema del spa. Por favor intenta enviarlo de nuevo en unos segundos.", "bot");
       } finally {
+        hideTypingIndicator();
         statusEl.textContent = "En línea";
       }
     }
@@ -590,11 +687,12 @@
 
           const durSecs = Math.max(1, Math.round((Date.now() - holdStartMs) / 1000));
           addMsg(`🎤 Nota de voz (${durSecs}s)`, "user");
-          statusEl.textContent = "Escuchando audio...";
+          showTypingIndicator(isDominicanPhone(telActual) ? "Escuchando nota de voz y respondiendo..." : "Listening to voice note and replying...");
 
           try {
             const res = await fetch("/test-audio", { method: "POST", body: form });
             const data = await res.json();
+            hideTypingIndicator();
             if (!res.ok) {
               if (res.status === 403) {
                 showPhoneEditBar(true);
@@ -606,8 +704,10 @@
             if (data.usuario) showVerifiedUserBar(data.usuario, telActual);
             addMsg(data.respuesta, "bot");
           } catch (err) {
+            hideTypingIndicator();
             addMsg("Tuvimos una breve pausa al enviar la nota de voz. ¿Podrías intentarlo de nuevo en unos segundos?", "bot");
           } finally {
+            hideTypingIndicator();
             statusEl.textContent = "En línea";
           }
         };
