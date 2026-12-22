@@ -19,7 +19,7 @@ Nota de privacidad: Los números telefónicos personales de los colaboradores so
 | Daniel David Martínez Mota | Valet / Operaciones | Áreas Húmedas y Operaciones |
 | Lleraldina Feliciano de la Cruz | Valet / Operaciones | Áreas Húmedas y Operaciones |
 | Yanairi Aponte | Valet de Spa / Operaciones | Áreas Húmedas y Operaciones |
-| Víctor Moisés Félix | Operaciones / Pasillero de Spa | Apoyo Operativo de Spa |
+| Víctor Moisés Félix | Valet / Operaciones | Áreas Húmedas y Operaciones |
 
 ## 2. Terapeutas, Masajistas y Especialistas de Salón
 
