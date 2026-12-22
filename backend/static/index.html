@@ -118,7 +118,7 @@
       localStorage.setItem("spa_telefono", urlTel.trim());
     }
 
-    const savedTel = localStorage.getItem("spa_telefono") || "18293861346";
+    const savedTel = localStorage.getItem("spa_telefono") || "8293861346";
     const savedName = localStorage.getItem("spa_nombre") || "";
     phoneEl.value = savedTel;
 
@@ -191,6 +191,8 @@
         if (res.ok && data.usuario) {
           showUserBadge(data.usuario);
           addMsg(data.respuesta, "bot");
+        } else if (data && data.detail) {
+          addMsg(data.detail, "bot");
         }
       } catch (e) {
       } finally {
@@ -297,8 +299,9 @@
 
     async function sendText() {
       const mensaje = textEl.value.trim();
-      const telefono = phoneEl.value.trim();
+      const telefono = normalizePhone(phoneEl.value.trim());
       if (!mensaje || !telefono) return;
+      phoneEl.value = telefono;
       addMsg(mensaje, "user");
       textEl.value = "";
       statusEl.textContent = "Pensando...";
@@ -309,12 +312,15 @@
           body: JSON.stringify({ telefono, mensaje })
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Error");
+        if (!res.ok) {
+          addMsg(data.detail || "En este momento estoy despertando el sistema, intenta de nuevo en unos segundos por favor.", "bot");
+          return;
+        }
         localStorage.setItem("spa_telefono", telefono);
         if (data.usuario) showUserBadge(data.usuario);
         addMsg(data.respuesta, "bot");
       } catch (err) {
-        addMsg("Error: " + err.message, "bot");
+        addMsg("En este momento estoy reconectando con el sistema del spa. Por favor intenta enviarlo de nuevo en unos segundos.", "bot");
       } finally {
         statusEl.textContent = "Listo";
       }
@@ -339,18 +345,23 @@
         mediaRecorder.onstop = async () => {
           stream.getTracks().forEach(t => t.stop());
           const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || "audio/webm" });
+          const telNormalizado = normalizePhone(phoneEl.value.trim());
+          phoneEl.value = telNormalizado;
           const form = new FormData();
-          form.append("telefono", phoneEl.value.trim());
+          form.append("telefono", telNormalizado);
           form.append("audio", blob, "nota_voz.webm");
           addMsg("🎤 Nota de voz enviada...", "user");
           statusEl.textContent = "Procesando audio...";
           try {
             const res = await fetch("/test-audio", { method: "POST", body: form });
             const data = await res.json();
-            if (!res.ok) throw new Error(data.detail || "Error");
+            if (!res.ok) {
+              addMsg(data.detail || "En este momento estoy reconectando con el sistema, intenta de nuevo en unos segundos por favor.", "bot");
+              return;
+            }
             addMsg(data.respuesta, "bot");
           } catch (err) {
-            addMsg("Error: " + err.message, "bot");
+            addMsg("Tuvimos una breve pausa al enviar la nota de voz. ¿Podrías intentarlo de nuevo en unos segundos?", "bot");
           } finally {
             statusEl.textContent = "Listo";
           }
