@@ -19,7 +19,7 @@ from supabase import Client, ClientOptions, create_client
 
 load_dotenv()
 
-APP_VERSION = "0.4.3"
+APP_VERSION = "0.4.4"
 app = FastAPI(title="Sanctuary Spa AI Agent", version=APP_VERSION)
 
 WHATSAPP_VERIFY_TOKEN = os.getenv("WHATSAPP_VERIFY_TOKEN", "sanctuary-spa-verify-token")
@@ -81,6 +81,10 @@ _CONTEXTO_ESTATICO_CACHE: dict[str, Any] = {
     "exp": 0.0,
 }
 
+# Memoria de sesión activa por teléfono: saluda solo al inicio o tras 30 min de inactividad
+INACTIVIDAD_SALUDO_SEG = 30 * 60.0
+_SESIONES_CHAT: dict[str, dict[str, Any]] = {}
+
 
 class TestChatRequest(BaseModel):
     telefono: str
@@ -118,6 +122,67 @@ def fecha_hora_rd() -> datetime:
 
 def invalidar_cache_contexto() -> None:
     _CONTEXTO_ESTATICO_CACHE["exp"] = 0.0
+
+
+def obtener_estado_sesion(telefono: str) -> tuple[bool, str]:
+    """Determina si corresponde saludar (primera vez o tras >=30 min sin hablar) y devuelve historial reciente."""
+    clave = normalizar_telefono(telefono) or (telefono or "").strip()
+    ahora = time.time()
+    sesion = _SESIONES_CHAT.get(clave)
+    if not sesion or (ahora - float(sesion.get("last_ts", 0.0))) >= INACTIVIDAD_SALUDO_SEG:
+        _SESIONES_CHAT[clave] = {"last_ts": ahora, "ya_saludo": False, "turnos": []}
+        return True, ""
+
+    turnos: list[dict[str, str]] = sesion.get("turnos") or []
+    lineas = [f"{t['rol']}: {t['texto']}" for t in turnos[-6:]]
+    historial = "\n".join(lineas)
+    permitir_saludo = not bool(sesion.get("ya_saludo", False))
+    return permitir_saludo, historial
+
+
+def registrar_turno_sesion(telefono: str, texto_usuario: str, texto_asistente: str) -> None:
+    """Actualiza la marca de actividad y guarda el intercambio reciente de la conversación activa."""
+    clave = normalizar_telefono(telefono) or (telefono or "").strip()
+    ahora = time.time()
+    sesion = _SESIONES_CHAT.setdefault(clave, {"last_ts": ahora, "ya_saludo": False, "turnos": []})
+    sesion["last_ts"] = ahora
+    sesion["ya_saludo"] = True
+    turnos: list[dict[str, str]] = sesion.setdefault("turnos", [])
+    turnos.append({"rol": "Usuario", "texto": (texto_usuario or "").strip()[:350]})
+    turnos.append({"rol": "Asistente", "texto": (texto_asistente or "").strip()[:450]})
+    if len(turnos) > 10:
+        del turnos[:-10]
+
+
+def limpiar_saludo_repetido(respuesta: str, nombre_usuario: str, permitir_saludo: bool) -> str:
+    """Elimina saludos repetitivos ('Hola Omar, un gusto saludarte...') cuando la conversación ya está en curso."""
+    texto = (respuesta or "").strip()
+    if permitir_saludo or not texto:
+        return texto
+
+    primer_nombre = re.escape(((nombre_usuario or "").strip().split() or [""])[0])
+    patrones = [
+        rf"^¡?(?:hola|buenos\s+d[ií]as|buenas\s+tardes|buenas\s+noches|saludos|hello|hi|hey)\b[^.!?\n]{{0,55}}\b{primer_nombre}\b[^.!?\n]{{0,65}}[.!?,:]\s*",
+        r"^¡?(?:hola|hello|hi|hey)\b[,.\s!]*(?:(?:es\s+)?un\s+(?:gusto|placer)\s+saludarte[^.!?\n]{0,40}[.!?,:]\s*)?",
+        r"^(?:(?:es\s+)?un\s+(?:gusto|placer)\s+saludarte|qué\s+gusto\s+saludarte|nice\s+to\s+(?:greet|hear\s+from)\s+you)[^.!?\n]{0,45}[.!?,:]\s*",
+    ]
+
+    limpio = texto
+    for _ in range(2):
+        cambio = False
+        for pat in patrones:
+            if not primer_nombre and pat == patrones[0]:
+                continue
+            nuevo = re.sub(pat, "", limpio, count=1, flags=re.IGNORECASE).lstrip()
+            if nuevo != limpio and len(nuevo) >= 15:
+                limpio = nuevo
+                cambio = True
+        if not cambio:
+            break
+
+    if limpio and limpio != texto:
+        limpio = limpio[0].upper() + limpio[1:]
+    return limpio
 
 
 def obtener_usuario_autorizado(telefono: str) -> dict[str, Any] | None:
@@ -936,7 +1001,7 @@ REGLAS_ESTILO_BASE = (
     "2. NUNCA uses símbolos de formato como asteriscos (*), guiones (-), numerales (#), guiones bajos (_) ni viñetas. Escribe en párrafos naturales y fluidos.\n"
     "3. Sintetiza la información y entrégala poco a poco: si te piden el menú completo o una lista larga, resume lo principal y pregunta qué categoría desean detallar.\n"
     "4. Cuando menciones tratamientos o masajes, expresa los precios siempre en dólares estadounidenses (ej. $195 USD) en líneas separadas sin viñetas, indicando nombre, duración y precio.\n"
-    "5. Usa el nombre del colaborador solo al saludar o muy esporádicamente; no lo repitas en cada frase.\n"
+    "5. NO repitas el saludo ni el nombre del colaborador en cada mensaje: solo se saluda al iniciar sesión o después de un periodo largo de inactividad; durante una conversación activa ve directo al grano con calidez y naturalidad.\n"
     "6. Privacidad estricta: NUNCA reveles ni compartas números de teléfono personales de ningún miembro del equipo del spa; solo puedes compartir el teléfono oficial de recepción del spa (+1 809 562 9191 ext. 5494).\n"
     "7. Si te consultan un dato que no esté en nuestros registros, nunca respondas con frases frías como 'Error' o 'No encontrado en la base de datos'; dilo con calidez y ofrece verificarlo con Génesis o Helen.\n"
     "8. Reservas reales en vivo (Agilysys SpaTime): Tus herramientas consultar_disponibilidad_spatime y crear_reserva_spa están conectadas EN TIEMPO REAL con el sistema oficial de recepción SpaTime de Sanctuary Spa. "
@@ -958,22 +1023,53 @@ def _instruccion_idioma(telefono: str) -> str:
     )
 
 
+def _instruccion_saludo(telefono: str, permitir_saludo: bool) -> str:
+    es_rd = es_numero_dominicano(telefono)
+    if permitir_saludo:
+        if es_rd:
+            return (
+                "ESTADO DE CONVERSACIÓN: Es el primer mensaje tras iniciar o después de inactividad. "
+                "Puedes dar un saludo breve y natural antes de responder.\n"
+            )
+        return (
+            "CONVERSATION STATE: First message of the session or after inactivity. "
+            "You may include a brief, warm greeting before answering.\n"
+        )
+    if es_rd:
+        return (
+            "ESTADO DE CONVERSACIÓN: Conversación YA EN CURSO (ya saludaste hace poco). "
+            "PROHIBIDO iniciar con 'Hola', 'Hola + nombre', 'Un gusto saludarte', 'Buenos días/tardes/noches' ni presentaciones. "
+            "Responde DIRECTAMENTE a lo solicitado con naturalidad y sin repetir el nombre del usuario.\n"
+        )
+    return (
+        "CONVERSATION STATE: Ongoing active conversation (you ALREADY greeted the user moments ago). "
+        "DO NOT start with 'Hello', 'Hi', 'Nice to greet you', or the user's name. Go straight to answering naturally.\n"
+    )
+
+
 def generar_respuesta_ia(usuario: dict[str, Any], mensaje: str, contexto: str, telefono: str) -> str:
-    """Genera la respuesta operativa usando Gemini con conexión real a SpaTime e idioma según el país del teléfono."""
+    """Genera la respuesta operativa usando Gemini con conexión real a SpaTime, control de saludo e idioma por país."""
     if not gemini_client:
         return mensaje_fallback(telefono)
     ahora_rd = fecha_hora_rd().strftime("%Y-%m-%d %H:%M (UTC-4, República Dominicana)")
     regla_idioma = _instruccion_idioma(telefono)
+    permitir_saludo, historial = obtener_estado_sesion(telefono)
+    regla_saludo = _instruccion_saludo(telefono, permitir_saludo)
+    bloque_historial = f"\nHistorial reciente de esta conversación activa:\n{historial}\n" if historial else ""
+
     prompt = (
         f"{regla_idioma}"
+        f"{regla_saludo}"
         f"Eres el asistente operativo oficial de Sanctuary Spa (Sanctuary Cap Cana, a Luxury Collection Resort).\n"
         f"Fecha y hora actual en República Dominicana: {ahora_rd}.\n"
         f"Estás conversando con {usuario['nombre']} ({usuario['puesto']}, rol: {usuario['rol']}).\n"
         f"{REGLAS_ESTILO_BASE}"
         f"Datos exclusivos del departamento de Spa:\n"
-        f"{contexto}\n\n"
+        f"{contexto}\n"
+        f"{bloque_historial}\n"
         f"{regla_idioma}"
-        f"Mensaje del usuario: {mensaje}"
+        f"{regla_saludo}"
+        f"Mensaje actual del usuario: {mensaje}"
     )
     herramientas = construir_herramientas_reservas(usuario["nombre"], telefono)
     try:
@@ -982,7 +1078,10 @@ def generar_respuesta_ia(usuario: dict[str, Any], mensaje: str, contexto: str, t
             contents=prompt,
             config=types.GenerateContentConfig(tools=herramientas),
         )
-        return response.text or mensaje_fallback(telefono)
+        texto_bruto = response.text or mensaje_fallback(telefono)
+        texto_final = limpiar_saludo_repetido(texto_bruto, usuario["nombre"], permitir_saludo)
+        registrar_turno_sesion(telefono, mensaje, texto_final)
+        return texto_final
     except Exception:
         return mensaje_fallback(telefono)
 
@@ -1044,15 +1143,21 @@ async def test_audio(
     contexto = obtener_contexto_spa()
     ahora_rd = fecha_hora_rd().strftime("%Y-%m-%d %H:%M (UTC-4, República Dominicana)")
     regla_idioma = _instruccion_idioma(telefono)
+    permitir_saludo, historial = obtener_estado_sesion(telefono)
+    regla_saludo = _instruccion_saludo(telefono, permitir_saludo)
+    bloque_historial = f"\nHistorial reciente de esta conversación activa:\n{historial}\n" if historial else ""
     prompt = (
         f"{regla_idioma}"
+        f"{regla_saludo}"
         f"Eres el asistente operativo oficial de Sanctuary Spa (Sanctuary Cap Cana, a Luxury Collection Resort).\n"
         f"Fecha y hora actual en República Dominicana: {ahora_rd}.\n"
         f"Estás conversando con {usuario['nombre']} ({usuario['puesto']}, rol: {usuario['rol']}).\n"
         f"{REGLAS_ESTILO_BASE}"
         f"Responde a la nota de voz usando estos datos reales del spa:\n"
-        f"{contexto}\n\n"
+        f"{contexto}\n"
+        f"{bloque_historial}\n"
         f"{regla_idioma}"
+        f"{regla_saludo}"
     )
     herramientas = construir_herramientas_reservas(usuario["nombre"], telefono)
     try:
@@ -1061,10 +1166,13 @@ async def test_audio(
             contents=[prompt, types.Part.from_bytes(data=audio_bytes, mime_type=mime_type)],
             config=types.GenerateContentConfig(tools=herramientas),
         )
+        texto_bruto = response.text or mensaje_fallback(telefono)
+        texto_final = limpiar_saludo_repetido(texto_bruto, usuario["nombre"], permitir_saludo)
+        registrar_turno_sesion(telefono, "[Nota de voz]", texto_final)
         return {
             "usuario": usuario["nombre"],
             "idioma": idioma,
-            "respuesta": response.text or mensaje_fallback(telefono),
+            "respuesta": texto_final,
         }
     except Exception:
         return {"usuario": usuario["nombre"], "idioma": idioma, "respuesta": mensaje_fallback(telefono)}
