@@ -169,9 +169,15 @@
     }
 
     function normalizePhone(raw) {
-      const digits = raw.replace(/\D/g, "");
+      const digits = (raw || "").replace(/\D/g, "");
       if (digits.length === 11 && digits.startsWith("1")) return digits.slice(1);
+      if (digits.length === 13 && digits.startsWith("001")) return digits.slice(3);
       return digits;
+    }
+
+    function isDominicanPhone(raw) {
+      const digits = (raw || "").replace(/\D/g, "");
+      return /^(?:001|1)?(?:809|829|849)\d{7}$/.test(digits);
     }
 
     async function enterWithPhone() {
@@ -242,7 +248,7 @@
       const cleaned = cleanForSpeech(text);
       if (!cleaned) return;
       const utterance = new SpeechSynthesisUtterance(cleaned);
-      utterance.lang = "es-ES";
+      utterance.lang = isDominicanPhone(phoneEl.value) ? "es-ES" : "en-US";
       utterance.rate = 1.0;
       window.speechSynthesis.speak(utterance);
     }
