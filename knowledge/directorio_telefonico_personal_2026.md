@@ -1,40 +1,45 @@
-# **DIRECTORIO TELEFÓNICO Y DE PERSONAL \- SANCTUARY SPA (SANCTUARY CAP CANA)**
+# DIRECTORIO DE PERSONAL Y ROLES — SANCTUARY SPA (SANCTUARY CAP CANA)
 
 Fecha de actualización: Diciembre 2026
+Teléfono oficial de recepción Sanctuary Spa: +1 809-562-9191 ext. 5494
+Nota de privacidad: Los números telefónicos personales de los colaboradores son confidenciales y se encuentran resguardados únicamente en la lista interna de autorización de acceso al sistema, no en los perfiles públicos.
 
-# **1\. Gerencia, Supervisión, Recepción y Operaciones (Front Desk y Valet)**
+## 1. Gerencia, Administración, Recepción y Operaciones (Front Desk, Valet y Lencería)
 
-| Nombre Completo | Puesto / Rol | Teléfono / WhatsApp |
+| Nombre Completo | Puesto / Rol | Área Operativa |
 | :---- | :---- | :---- |
-| Génesis Daniela Revilla Ortuñez | Gerente de Spa (Spa Manager) | 829-959-2548 (Personal) / 829-344-9816 (Flota Gerentes) |
-| Omar Alcena | Vendedor de Spa | 829-386-1346 |
-| Gelen Ivette Beltré Gil (Helen Beltré) | Asistente de Gerencia de Spa (Asistente de Génesis Revilla) | 849-203-3170 |
-| Roselina del Rosario | Recepción / Front Desk | 809-453-3323 |
-| Keyla Batista Byas | Toallera A / Operaciones | 809-973-5576 |
-| Olga Rijo Núñez | Valet / Operaciones | 849-354-7462 |
-| Melania Mercedes | Camarista / Apoyo Almacén Lencería (entrenada también en Valet) | 829-329-3524 |
-| Daniel David Martínez Mota | Valet / Operaciones |  829-439-4748 |
-| Lleraldina Feliciano de la Cruz | Valet / Operaciones | 829-348-4399 |
+| Génesis Daniela Revilla Ortuñez | Gerente de Spa (Spa Manager) | Gerencia General del Spa |
+| Gelen Ivette Beltré Gil (Helen Beltré) | Asistente de Gerencia de Spa (Asistente de Génesis Revilla) | Gerencia y Administración |
+| Omar Alcena | Vendedor de Spa | Ventas y Atención de Spa |
+| Roselina del Rosario | Recepción / Front Desk | Recepción de Spa |
+| Paula Jiménez | Recepción / Front Desk | Recepción de Spa |
+| Keyla Batista Byas | Toallera A / Operaciones | Hidroterapia y Operaciones |
+| Olga Rijo Núñez | Valet / Operaciones | Áreas Húmedas y Operaciones |
+| Melania Mercedes | Camarista / Apoyo Almacén Lencería (con entrenamiento de Valet) | Camaristería y Lencería de Spa |
+| Daniel David Martínez Mota | Valet / Operaciones | Áreas Húmedas y Operaciones |
+| Lleraldina Feliciano de la Cruz | Valet / Operaciones | Áreas Húmedas y Operaciones |
+| Yanairi Aponte | Valet de Spa / Operaciones | Áreas Húmedas y Operaciones |
+| Víctor Moisés Félix | Operaciones / Pasillero de Spa | Apoyo Operativo de Spa |
 
-# **2\. Terapeutas, Masajistas y Especialistas de Salón**
+## 2. Terapeutas, Masajistas y Especialistas de Salón
 
-| Nombre Completo | Puesto / Especialidad | Teléfono / WhatsApp |
+| Nombre Completo | Puesto / Especialidad | Área Operativa |
 | :---- | :---- | :---- |
-| Sofía Monegro | Terapeuta (Apoyo Almacén Productos) | 829-649-7031 |
-| Mireya Pérez Jabalera | Terapeuta | 809-478-8490 |
-| Leidy Altagracia Limarys De Óleo Reyes | Terapeuta | 829-701-1475 |
-| Dileisy Santana | Terapeuta (Apoyo Almacén Productos) | 829-980-9240 |
-| Griseida Reyes Cayó | Terapeuta Senior / Estilista / Barbera | 829-858-2593 |
-| Adriana Cruz Ramos | Terapeuta | 829-343-0641 |
-| Adalgiza Santos Castillo | Terapeuta / Estilista / Barbera | 809-429-7221 |
-| Heridania Ogando | Terapeuta (Apoyo Check List Cabina) | 829-903-5442 |
-| Yanet Hernández Girón | Terapeuta – Cosmeatra (Apoyo Check List Cabina) | 829-650-7032 |
-| Stephanie Novas | Terapeuta | 829-342-4034 |
-| Katherine Joseph | Terapeuta | 809-283-6683 |
+| Griseida Reyes Cayó | Terapeuta Senior / Estilista / Barbera | Cabinas y Salón de Belleza |
+| Adalgiza Santos Castillo | Terapeuta / Estilista / Barbera | Cabinas y Salón de Belleza |
+| Yanet Hernández Girón | Terapeuta – Cosmeatra (Apoyo Check List Cabina) | Cabinas y Faciales |
+| Sofía Monegro | Terapeuta (Apoyo Almacén Productos) | Cabinas e Inventario |
+| Dileisy Santana | Terapeuta (Apoyo Almacén Productos) | Cabinas e Inventario |
+| Heridania Ogando | Terapeuta (Apoyo Check List Cabina) | Cabinas de Masaje |
+| Mireya Pérez Jabalera | Terapeuta | Cabinas de Masaje |
+| Leidy Altagracia Limarys De Óleo Reyes | Terapeuta | Cabinas de Masaje |
+| Adriana Cruz Ramos | Terapeuta | Cabinas de Masaje |
+| Stephanie Novas | Terapeuta | Cabinas de Masaje |
+| Katherine Joseph | Terapeuta | Cabinas de Masaje |
 
-# 
+## 3. Gimnasio y Bienestar (Fitness Center — Departamento de Spa)
 
-| Nombre Completo | Rol / Referencia | Teléfono / WhatsApp |
+| Nombre Completo | Puesto / Rol | Área Operativa |
 | :---- | :---- | :---- |
-| José Ángel Dioyano | Personal adicional en HORARIO 2026.xlsx (Gym / Spa) | 829-799-5996 |
-
+| Miguel Sanfleur | Encargado de Gimnasio (Fitness Center) | Gimnasio y Bienestar |
+| José Ángel Dioyano | Encargado / Personal de Gimnasio (Fitness Center) | Gimnasio y Bienestar |
