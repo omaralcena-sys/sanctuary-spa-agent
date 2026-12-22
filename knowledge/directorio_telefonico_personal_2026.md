@@ -12,7 +12,7 @@ Fecha de actualización: Diciembre 2026
 | Roselina del Rosario | Recepción / Front Desk | 809-453-3323 |
 | Keyla Batista Byas | Toallera A / Operaciones | 809-973-5576 |
 | Olga Rijo Núñez | Valet / Operaciones | 849-354-7462 |
-| Melania Mercedes | Valet / Apoyo Almacén Lencería | 829-329-3524 |
+| Melania Mercedes | Camarista / Apoyo Almacén Lencería (entrenada también en Valet) | 829-329-3524 |
 | Daniel David Martínez Mota | Valet / Operaciones |  829-439-4748 |
 | Lleraldina Feliciano de la Cruz | Valet / Operaciones | 829-348-4399 |
 
