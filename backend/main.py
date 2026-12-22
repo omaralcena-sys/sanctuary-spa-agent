@@ -19,7 +19,7 @@ from supabase import Client, ClientOptions, create_client
 
 load_dotenv()
 
-APP_VERSION = "0.4.0"
+APP_VERSION = "0.4.1"
 app = FastAPI(title="Sanctuary Spa AI Agent", version=APP_VERSION)
 
 WHATSAPP_VERIFY_TOKEN = os.getenv("WHATSAPP_VERIFY_TOKEN", "sanctuary-spa-verify-token")
