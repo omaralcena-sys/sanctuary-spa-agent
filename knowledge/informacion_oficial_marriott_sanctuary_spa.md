@@ -8,7 +8,8 @@ Fuente oficial y entrenamiento multiplataforma: Marriott International — The L
 - **12 cabinas y espacios de tratamiento:**
   - Cabinas individuales interiores climatizadas para masajes, faciales y envolturas corporales.
   - Suites dobles para parejas y la emblemática ***Love Cabin***, equipada con tina/jacuzzi privado para baños de burbujas, arreglos románticos, fresas cubiertas de chocolate y champán.
-  - Cabinas/cabañas exteriores (*outdoor massage cabins*) rodeadas de follaje junto a la piscina silenciosa del patio interior del spa, más servicio de **masajes frente al mar (*beachfront massages*)**.
+  - Cabinas/cabañas exteriores (*outdoor massage cabins*) rodeadas de follaje junto a la piscina silenciosa del patio interior del spa.
+  - **Aclaración operativa sobre playa y promoción en silla de Shiatsu:** Actualmente **no están disponibles los masajes completos frente a la playa** (*beachfront massages*); todos los servicios reservables se realizan dentro de las instalaciones de Sanctuary Spa en *The Castle*. Sin embargo, cuando el equipo del spa sale a realizar promoción en la piscina y cerca de la playa, lleva una **silla de Shiatsu** para brindar a los huéspedes **pruebas demostrativas de 5 minutos en espalda, cuello y hombros** e invitarlos a reservar sus tratamientos en el spa.
 - **Amenidades de hospitalidad:**
   - **Barra de Aromaterapia Personalizada (*Custom Aromatherapy Bar*):** el huésped elige personalmente su esencia aromática antes de pasar a cabina.
   - **Juice & Healthy Snack Bar:** bebidas refrescantes, infusiones y snacks saludables antes y después de cada servicio.
