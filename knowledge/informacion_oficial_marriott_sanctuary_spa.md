@@ -33,7 +33,7 @@ Fuente oficial: Marriott International — The Luxury Collection (`PUJLC`), port
 - **Aspectos más elogiados por los clientes:**
   - La arquitectura de *The Castle*, el puente sobre el lago de peces koi y la paz absoluta del jardín interior frente a las áreas activas del resort.
   - La calidez humana, hospitalidad, rituales de bienvenida, selección de aromaterapia y destreza técnica de las terapeutas y del equipo de recepción.
-  - Masajes insignia (*Truly Peaceful* 80 min, *Sanctuary Signature Experience*, *Begin Balance*, tejido profundo y rituales en pareja en *Love Cabin*), así como las tumbonas térmicas (*heated loungers*), el pediluvio de piedras y las piscinas silenciosas del circuito.
+  - Masajes insignia (*Truly Peaceful* 80 min, *Sanctuary Signature Experience*, *Begin Balance*, tejido profundo y rituales de luna de miel / pareja en *Love Cabin*), así como las tumbonas térmicas (*heated loungers*), el pediluvio de piedras, el acompañamiento guiado por los pasos del circuito de hidroterapia y las piscinas silenciosas (especialmente recomendadas por viajeros en TripAdvisor para el primer día de llegada).
 - **Puntos críticos y oportunidades operativas a cuidar por el equipo:**
   - **Valor percibido en hidroterapia:** Algunos huéspedes perciben elevado pagar el pase de hidroterapia por separado; conviene destacar los paquetes (*Spa Special Promotion*) y recordar siempre que **1 hora de hidroterapia ya viene incluida gratis** al reservar cualquier masaje o tratamiento.
   - **Acceso al jacuzzi principal:** Huéspedes mencionan que entrar y salir del jacuzzi puede resultar incómodo; el personal de **Valet** debe ofrecer asistencia atenta y proactiva.
@@ -41,7 +41,8 @@ Fuente oficial: Marriott International — The Luxury Collection (`PUJLC`), port
   - **Claridad en cargos:** Confirmar con transparencia precios totales en USD (con 18 % de impuestos/servicio) antes del cobro para máxima confianza del huésped.
 
 ## 6. Fuentes y Términos Oficiales de Monitoreo Continuo
-- **Plataformas monitoreadas:**
+- **Plataformas monitoreadas (8):**
+  - TripAdvisor Oficial (`g16884615-d1022212`): `https://www.tripadvisor.com.mx/Hotel_Review-g16884615-d1022212-Reviews-Sanctuary_Cap_Cana_a_Luxury_Collection_Resort_Dominican_Republic_Adult_All_Inclusive.html`
   - TripAdvisor / Reader's Digest: `https://www.rd.com/list/adults-only-all-inclusive-resorts/`
   - YouTube (Video-reseñas): `https://www.youtube.com/watch?v=vXGo-g0QoWM`
   - Reddit (`r/AllInclusiveResorts`): `https://www.reddit.com/r/AllInclusiveResorts/comments/1dvdqsj/name_and_shame_sanctuary_cap_cana/`
