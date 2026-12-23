@@ -18,6 +18,49 @@
     .header-subtitle { font-size: 0.76rem; color: rgba(255,255,255,0.85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .btn-tts { padding: 6px 11px; font-size: 0.78rem; background: rgba(255,255,255,0.18); color: #fff; border: 1px solid rgba(255,255,255,0.3); border-radius: 16px; cursor: pointer; font-weight: 600; flex-shrink: 0; }
     .btn-tts:active { background: rgba(255,255,255,0.28); }
+    .header-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+    /* Panel desplegable de Estilo de Voz y Amplificador de Volumen */
+    .voice-panel {
+      display: none;
+      background: #f5f8fb;
+      border-bottom: 1px solid #bcc8d4;
+      padding: 10px 14px;
+      flex-direction: column;
+      gap: 9px;
+      font-size: 0.85rem;
+      color: #154360;
+      z-index: 9;
+      box-shadow: 0 3px 8px rgba(17, 27, 33, 0.08);
+    }
+    .voice-panel.open { display: flex; }
+    .voice-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .voice-row label { font-weight: 600; min-width: 62px; color: #1b4f72; }
+    .voice-row select {
+      flex: 1;
+      min-width: 150px;
+      padding: 6px 10px;
+      border: 1px solid #b5c4d2;
+      border-radius: 12px;
+      background: #ffffff;
+      color: #111b21;
+      font-size: 0.86rem;
+      font-weight: 500;
+      outline: none;
+    }
+    .voice-row input[type="range"] { flex: 1; accent-color: #1f6fb2; cursor: pointer; }
+    .vol-badge { font-weight: 700; min-width: 44px; text-align: right; color: #1f6fb2; font-size: 0.84rem; }
+    .btn-test-voice {
+      padding: 6px 12px;
+      font-size: 0.78rem;
+      background: #1f6fb2;
+      color: #ffffff;
+      border: none;
+      border-radius: 14px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .btn-test-voice:active { background: #17568a; }
 
     /* Barra superior de teléfono con borrado rápido y botón Actualizar */
     .auth-bar { padding: 8px 12px; background: #e6ecf2; border-bottom: 1px solid #c5cfd8; display: flex; gap: 8px; align-items: center; font-size: 0.88rem; flex-shrink: 0; z-index: 9; }
@@ -184,8 +227,29 @@
           <span id="status" class="header-subtitle">En línea</span>
         </div>
       </div>
-      <button id="ttsToggle" class="btn-tts" type="button" aria-pressed="true">🔊 Voz: ON</button>
+      <div class="header-actions">
+        <button id="voiceSettingsBtn" class="btn-tts" type="button" title="Ajustar volumen y estilo de voz">🎛️ Estilo / Vol</button>
+        <button id="ttsToggle" class="btn-tts" type="button" aria-pressed="true">🔊 ON</button>
+      </div>
     </header>
+
+    <div class="voice-panel" id="voicePanel">
+      <div class="voice-row">
+        <label for="voiceStyleSelect">Voz:</label>
+        <select id="voiceStyleSelect">
+          <option value="serena">Serena y Cálida (Spa)</option>
+          <option value="dominicana">Dominicana Natural (RD)</option>
+          <option value="ejecutiva">Clara y Ejecutiva</option>
+          <option value="masculina">Masculina Cálida (RD)</option>
+        </select>
+        <button id="testVoiceBtn" class="btn-test-voice" type="button">▶ Probar</button>
+      </div>
+      <div class="voice-row">
+        <label for="volumeBoostRange">Volumen:</label>
+        <input id="volumeBoostRange" type="range" min="100" max="300" step="10" value="230" />
+        <span class="vol-badge" id="volBadge">230%</span>
+      </div>
+    </div>
 
     <div class="auth-bar" id="authBar">
       <div class="user-info-row" id="userInfoRow">
@@ -260,6 +324,12 @@
     const recTimerEl = document.getElementById("recTimer");
     const statusEl = document.getElementById("status");
     const ttsToggle = document.getElementById("ttsToggle");
+    const voiceSettingsBtn = document.getElementById("voiceSettingsBtn");
+    const voicePanel = document.getElementById("voicePanel");
+    const voiceStyleSelect = document.getElementById("voiceStyleSelect");
+    const volumeBoostRange = document.getElementById("volumeBoostRange");
+    const volBadge = document.getElementById("volBadge");
+    const testVoiceBtn = document.getElementById("testVoiceBtn");
     const hintToast = document.getElementById("hintToast");
     const welcomeOverlay = document.getElementById("welcomeOverlay");
     const welcomeNameInput = document.getElementById("welcomeNameInput");
@@ -448,14 +518,14 @@
       }
     }
 
-    welcomeEnterBtn.addEventListener("click", () => verifyAndApplyPhone(welcomeNameInput.value));
+    welcomeEnterBtn.addEventListener("click", () => { unlockAudioEngine(); verifyAndApplyPhone(welcomeNameInput.value); });
     welcomeNameInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") verifyAndApplyPhone(welcomeNameInput.value);
+      if (e.key === "Enter") { unlockAudioEngine(); verifyAndApplyPhone(welcomeNameInput.value); }
     });
 
-    updatePhoneBtn.addEventListener("click", () => verifyAndApplyPhone(phoneEl.value));
+    updatePhoneBtn.addEventListener("click", () => { unlockAudioEngine(); verifyAndApplyPhone(phoneEl.value); });
     phoneEl.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") verifyAndApplyPhone(phoneEl.value);
+      if (e.key === "Enter") { unlockAudioEngine(); verifyAndApplyPhone(phoneEl.value); }
     });
     phoneEl.addEventListener("input", () => {
       phoneInputWrap.classList.remove("input-error");
@@ -473,13 +543,118 @@
       phoneEl.select();
     });
 
+    // =========================================================================
+    // MOTOR DE VOZ NEURONAL + AMPLIFICADOR WEB AUDIO (HASTA 300% DE VOLUMEN)
+    // =========================================================================
     let ttsEnabled = true;
-    ttsToggle.addEventListener("click", () => {
-      ttsEnabled = !ttsEnabled;
-      ttsToggle.textContent = ttsEnabled ? "🔊 Voz: ON" : "🔇 Voz: OFF";
-      ttsToggle.setAttribute("aria-pressed", String(ttsEnabled));
-      if (!ttsEnabled && "speechSynthesis" in window) {
+    let savedVoiceStyle = localStorage.getItem("spa_voice_style") || "serena";
+    let savedVolBoost = parseInt(localStorage.getItem("spa_voice_boost") || "230", 10);
+    if (isNaN(savedVolBoost) || savedVolBoost < 100 || savedVolBoost > 300) savedVolBoost = 230;
+
+    voiceStyleSelect.value = savedVoiceStyle;
+    volumeBoostRange.value = String(savedVolBoost);
+    volBadge.textContent = savedVolBoost + "%";
+
+    const neuralAudioEl = new Audio();
+    neuralAudioEl.preload = "auto";
+    let audioCtx = null;
+    let gainNode = null;
+    let compressorNode = null;
+    let audioSourceConnected = false;
+    let audioUnlocked = false;
+    let activeSpeechId = 0;
+    const ttsBlobUrlCache = new Map();
+
+    function applyGainBoost() {
+      if (gainNode && audioCtx) {
+        const factor = Math.max(1.0, Math.min(3.0, savedVolBoost / 100));
+        gainNode.gain.setValueAtTime(factor, audioCtx.currentTime);
+      }
+    }
+
+    function unlockAudioEngine() {
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass && !audioCtx) {
+          audioCtx = new AudioContextClass();
+          compressorNode = audioCtx.createDynamicsCompressor();
+          compressorNode.threshold.setValueAtTime(-24, audioCtx.currentTime);
+          compressorNode.knee.setValueAtTime(18, audioCtx.currentTime);
+          compressorNode.ratio.setValueAtTime(4.5, audioCtx.currentTime);
+          compressorNode.attack.setValueAtTime(0.003, audioCtx.currentTime);
+          compressorNode.release.setValueAtTime(0.2, audioCtx.currentTime);
+
+          gainNode = audioCtx.createGain();
+          applyGainBoost();
+
+          const src = audioCtx.createMediaElementSource(neuralAudioEl);
+          src.connect(compressorNode);
+          compressorNode.connect(gainNode);
+          gainNode.connect(audioCtx.destination);
+          audioSourceConnected = true;
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+        if (!audioUnlocked && neuralAudioEl.paused) {
+          neuralAudioEl.src = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+          neuralAudioEl.volume = 1.0;
+          const p = neuralAudioEl.play();
+          if (p && p.then) {
+            p.then(() => {
+              neuralAudioEl.pause();
+              audioUnlocked = true;
+            }).catch(() => {});
+          }
+        }
+      } catch (e) {}
+    }
+
+    function stopAllSpeech() {
+      activeSpeechId++;
+      try {
+        neuralAudioEl.pause();
+        neuralAudioEl.currentTime = 0;
+      } catch (_) {}
+      if ("speechSynthesis" in window) {
         window.speechSynthesis.cancel();
+      }
+    }
+
+    voiceSettingsBtn.addEventListener("click", () => {
+      unlockAudioEngine();
+      voicePanel.classList.toggle("open");
+    });
+
+    voiceStyleSelect.addEventListener("change", () => {
+      savedVoiceStyle = voiceStyleSelect.value;
+      localStorage.setItem("spa_voice_style", savedVoiceStyle);
+      showToast("Estilo de voz actualizado");
+    });
+
+    volumeBoostRange.addEventListener("input", () => {
+      savedVolBoost = parseInt(volumeBoostRange.value, 10) || 230;
+      volBadge.textContent = savedVolBoost + "%";
+      localStorage.setItem("spa_voice_boost", String(savedVolBoost));
+      applyGainBoost();
+    });
+
+    testVoiceBtn.addEventListener("click", () => {
+      unlockAudioEngine();
+      const es = isDominicanPhone(phoneEl.value || "829");
+      const demo = es
+        ? "Hola, así se escucha mi nueva voz con el volumen amplificado en Sanctuary Spa."
+        : "Hello, this is how my new amplified voice sounds at Sanctuary Spa.";
+      speakText(demo, true);
+    });
+
+    ttsToggle.addEventListener("click", () => {
+      unlockAudioEngine();
+      ttsEnabled = !ttsEnabled;
+      ttsToggle.textContent = ttsEnabled ? "🔊 ON" : "🔇 OFF";
+      ttsToggle.setAttribute("aria-pressed", String(ttsEnabled));
+      if (!ttsEnabled) {
+        stopAllSpeech();
       }
     });
 
@@ -492,15 +667,67 @@
         .trim();
     }
 
-    function speakText(text, force = false) {
-      if ((!ttsEnabled && !force) || !("speechSynthesis" in window)) return;
+    function fallbackBrowserSpeech(cleaned, es) {
+      if (!("speechSynthesis" in window)) return;
       window.speechSynthesis.cancel();
-      const cleaned = cleanForSpeech(text);
-      if (!cleaned) return;
       const utterance = new SpeechSynthesisUtterance(cleaned);
-      utterance.lang = isDominicanPhone(phoneEl.value) ? "es-ES" : "en-US";
+      utterance.lang = es ? "es-ES" : "en-US";
+      utterance.volume = 1.0;
       utterance.rate = 1.0;
       window.speechSynthesis.speak(utterance);
+    }
+
+    async function speakText(text, force = false) {
+      if (!ttsEnabled && !force) return;
+      const cleaned = cleanForSpeech(text);
+      if (!cleaned) return;
+
+      stopAllSpeech();
+      const myId = activeSpeechId;
+      unlockAudioEngine();
+      applyGainBoost();
+
+      const tel = phoneEl.value || "829";
+      const es = isDominicanPhone(tel);
+      const idioma = es ? "es" : "en";
+      const cacheKey = `${savedVoiceStyle}|${idioma}|${cleaned}`;
+
+      try {
+        let blobUrl = ttsBlobUrlCache.get(cacheKey);
+        if (!blobUrl) {
+          const res = await fetch("/tts", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              texto: cleaned,
+              estilo: savedVoiceStyle,
+              telefono: tel,
+              idioma
+            })
+          });
+          if (!res.ok) throw new Error("TTS HTTP " + res.status);
+          const blob = await res.blob();
+          blobUrl = URL.createObjectURL(blob);
+          if (ttsBlobUrlCache.size >= 25) {
+            const oldestKey = ttsBlobUrlCache.keys().next().value;
+            URL.revokeObjectURL(ttsBlobUrlCache.get(oldestKey));
+            ttsBlobUrlCache.delete(oldestKey);
+          }
+          ttsBlobUrlCache.set(cacheKey, blobUrl);
+        }
+
+        if (myId !== activeSpeechId) return;
+        if (audioCtx && audioCtx.state === "suspended") {
+          await audioCtx.resume();
+        }
+        neuralAudioEl.volume = 1.0;
+        neuralAudioEl.src = blobUrl;
+        audioUnlocked = true;
+        await neuralAudioEl.play();
+      } catch (err) {
+        if (myId !== activeSpeechId) return;
+        fallbackBrowserSpeech(cleaned, es);
+      }
     }
 
     function addMsg(text, role, isHistory = false, customTime = "") {
@@ -525,11 +752,23 @@
         pauseBtn.textContent = "⏸ Pausar";
 
         playBtn.addEventListener("click", () => {
+          unlockAudioEngine();
           pauseBtn.textContent = "⏸ Pausar";
           speakText(text, true);
         });
 
         pauseBtn.addEventListener("click", () => {
+          unlockAudioEngine();
+          if (neuralAudioEl.src && !neuralAudioEl.ended && (neuralAudioEl.currentTime > 0 || !neuralAudioEl.paused)) {
+            if (neuralAudioEl.paused) {
+              neuralAudioEl.play().catch(() => {});
+              pauseBtn.textContent = "⏸ Pausar";
+            } else {
+              neuralAudioEl.pause();
+              pauseBtn.textContent = "▶ Reanudar";
+            }
+            return;
+          }
           if (!("speechSynthesis" in window)) return;
           if (window.speechSynthesis.paused) {
             window.speechSynthesis.resume();
@@ -604,8 +843,8 @@
       }
     }
 
-    sendBtn.addEventListener("click", sendText);
-    textEl.addEventListener("keydown", (e) => { if (e.key === "Enter") sendText(); });
+    sendBtn.addEventListener("click", () => { unlockAudioEngine(); sendText(); });
+    textEl.addEventListener("keydown", (e) => { if (e.key === "Enter") { unlockAudioEngine(); sendText(); } });
 
     // =========================================================================
     // GRABACIÓN ESTILO WHATSAPP: MANTENER PRESIONADO Y SOLTAR PARA ENVIAR
@@ -757,7 +996,8 @@
       try { micBtn.setPointerCapture(e.pointerId); } catch (_) {}
       if (isHoldingMic) return;
       isHoldingMic = true;
-      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      stopAllSpeech();
+      unlockAudioEngine();
       beginHoldRecording();
     });
 
