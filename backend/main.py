@@ -1,17 +1,20 @@
 """Backend para el Agente Operativo de Sanctuary Spa con integración directa en tiempo real a Agilysys SpaTime e idioma automático por país."""
 
+import base64
 import os
 import re
+import struct
 import time
 import unicodedata
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+import edge_tts
 import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.responses import FileResponse, PlainTextResponse, Response
 from google import genai
 from google.genai import types
 from pydantic import BaseModel
@@ -19,7 +22,7 @@ from supabase import Client, ClientOptions, create_client
 
 load_dotenv()
 
-APP_VERSION = "0.4.4"
+APP_VERSION = "0.5.0"
 app = FastAPI(title="Sanctuary Spa AI Agent", version=APP_VERSION)
 
 WHATSAPP_VERIFY_TOKEN = os.getenv("WHATSAPP_VERIFY_TOKEN", "sanctuary-spa-verify-token")
@@ -89,6 +92,77 @@ _SESIONES_CHAT: dict[str, dict[str, Any]] = {}
 class TestChatRequest(BaseModel):
     telefono: str
     mensaje: str
+
+
+class TTSRequest(BaseModel):
+    texto: str
+    estilo: str = "serena"
+    telefono: str = ""
+    idioma: str = ""
+
+
+# Perfiles de voz neuronal (Español e Inglés) con ganancia de volumen alta (+60%)
+VOCES_NEURONALES: dict[str, dict[str, tuple[str, str]]] = {
+    "serena": {
+        "es": ("es-CO-SalomeNeural", "+2%"),
+        "en": ("en-US-JennyNeural", "+2%"),
+    },
+    "dominicana": {
+        "es": ("es-DO-RamonaNeural", "+3%"),
+        "en": ("en-US-AriaNeural", "+2%"),
+    },
+    "ejecutiva": {
+        "es": ("es-MX-DaliaNeural", "+3%"),
+        "en": ("en-US-AriaNeural", "+3%"),
+    },
+    "masculina": {
+        "es": ("es-DO-EmilioNeural", "+3%"),
+        "en": ("en-US-GuyNeural", "+2%"),
+    },
+}
+VOCES_GEMINI_FALLBACK: dict[str, str] = {
+    "serena": "Aoede",
+    "dominicana": "Kore",
+    "ejecutiva": "Leda",
+    "masculina": "Orus",
+}
+_TTS_CACHE: dict[tuple[str, str, str], tuple[bytes, str]] = {}
+
+
+def limpiar_texto_para_voz(texto: str, idioma: str = "es") -> str:
+    """Limpia símbolos y adapta precios/abreviaturas para lectura hablada fluida y natural."""
+    t = re.sub(r"[*_`~#>•]", "", texto or "")
+    t = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", t)
+    t = re.sub(r"https?://\S+", "", t)
+    if idioma == "es":
+        t = re.sub(r"\$(\d+(?:[.,]\d+)?)\s*USD\b", r"\1 dólares", t, flags=re.IGNORECASE)
+        t = re.sub(r"\bext\.\s*(\d+)", r"extensión \1", t, flags=re.IGNORECASE)
+    else:
+        t = re.sub(r"\$(\d+(?:[.,]\d+)?)\s*USD\b", r"\1 dollars", t, flags=re.IGNORECASE)
+    t = re.sub(r"\s+", " ", t).strip()
+    return t[:1800]
+
+
+def _pcm16_a_wav(pcm_bytes: bytes, sample_rate: int = 24000) -> bytes:
+    """Envuelve audio PCM de 16 bits mono en un encabezado WAV estándar."""
+    byte_rate = sample_rate * 2
+    header = struct.pack(
+        "<4sI4s4sIHHIIHH4sI",
+        b"RIFF",
+        36 + len(pcm_bytes),
+        b"WAVE",
+        b"fmt ",
+        16,
+        1,
+        1,
+        sample_rate,
+        byte_rate,
+        2,
+        16,
+        b"data",
+        len(pcm_bytes),
+    )
+    return header + pcm_bytes
 
 
 def normalizar_telefono(raw: str) -> str:
@@ -1110,8 +1184,71 @@ async def web_chat() -> FileResponse:
 
 @app.get("/health")
 async def health_check() -> dict[str, str]:
-    """Verifica que el servicio esté activo y en la versión con conexión directa SpaTime."""
+    """Verifica que el servicio esté activo y en la versión con voz neuronal amplificada y conexión SpaTime."""
     return {"status": "ok", "service": "sanctuary-spa-agent", "version": APP_VERSION}
+
+
+@app.post("/tts")
+async def generar_voz_neuronal(body: TTSRequest) -> Response:
+    """Sintetiza voz neuronal de alta potencia y naturalidad con selección de estilo e idioma."""
+    idioma = (body.idioma or "").strip().lower()
+    if idioma not in {"es", "en"}:
+        idioma = "es" if (not body.telefono or es_numero_dominicano(body.telefono)) else "en"
+
+    estilo = (body.estilo or "serena").strip().lower()
+    if estilo not in VOCES_NEURONALES:
+        estilo = "serena"
+
+    texto_limpio = limpiar_texto_para_voz(body.texto, idioma)
+    if not texto_limpio:
+        raise HTTPException(status_code=400, detail="Texto vacío")
+
+    clave_cache = (estilo, idioma, texto_limpio)
+    if clave_cache in _TTS_CACHE:
+        audio_cached, mime_cached = _TTS_CACHE[clave_cache]
+        return Response(content=audio_cached, media_type=mime_cached)
+
+    voz_edge, velocidad = VOCES_NEURONALES[estilo][idioma]
+    try:
+        comm = edge_tts.Communicate(texto_limpio, voice=voz_edge, rate=velocidad, volume="+65%")
+        partes_mp3: list[bytes] = []
+        async for chunk in comm.stream():
+            if chunk.get("type") == "audio" and chunk.get("data"):
+                partes_mp3.append(chunk["data"])
+        mp3_bytes = b"".join(partes_mp3)
+        if mp3_bytes:
+            if len(_TTS_CACHE) >= 35:
+                _TTS_CACHE.pop(next(iter(_TTS_CACHE)))
+            _TTS_CACHE[clave_cache] = (mp3_bytes, "audio/mpeg")
+            return Response(content=mp3_bytes, media_type="audio/mpeg")
+    except Exception:
+        pass
+
+    # Respaldo neuronal con Gemini TTS si Edge TTS no responde temporalmente
+    if GEMINI_API_KEY:
+        try:
+            voz_gemini = VOCES_GEMINI_FALLBACK.get(estilo, "Aoede")
+            async with httpx.AsyncClient(timeout=25.0, verify=False) as client:
+                r = await client.post(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key={GEMINI_API_KEY}",
+                    json={
+                        "contents": [{"parts": [{"text": texto_limpio}]}],
+                        "generationConfig": {
+                            "responseModalities": ["AUDIO"],
+                            "speechConfig": {
+                                "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voz_gemini}}
+                            },
+                        },
+                    },
+                )
+                r.raise_for_status()
+                b64_pcm = r.json()["candidates"][0]["content"]["parts"][0]["inlineData"]["data"]
+                wav_bytes = _pcm16_a_wav(base64.b64decode(b64_pcm), 24000)
+                return Response(content=wav_bytes, media_type="audio/wav")
+        except Exception:
+            pass
+
+    raise HTTPException(status_code=503, detail="Servicio de voz temporalmente no disponible")
 
 
 @app.post("/test-chat")
