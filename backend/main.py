@@ -22,7 +22,7 @@ from supabase import Client, ClientOptions, create_client
 
 load_dotenv()
 
-APP_VERSION = "0.5.0"
+APP_VERSION = "0.5.1"
 app = FastAPI(title="Sanctuary Spa AI Agent", version=APP_VERSION)
 
 WHATSAPP_VERIFY_TOKEN = os.getenv("WHATSAPP_VERIFY_TOKEN", "sanctuary-spa-verify-token")
@@ -96,24 +96,16 @@ class TestChatRequest(BaseModel):
 
 class TTSRequest(BaseModel):
     texto: str
-    estilo: str = "serena"
+    estilo: str = "dominicana"
     telefono: str = ""
     idioma: str = ""
 
 
-# Perfiles de voz neuronal (Español e Inglés) con ganancia de volumen alta (+60%)
+# Solo dos voces oficiales: Femenina Dominicana y Masculina Dominicana (volumen 100% estable sin bombeo)
 VOCES_NEURONALES: dict[str, dict[str, tuple[str, str]]] = {
-    "serena": {
-        "es": ("es-CO-SalomeNeural", "+2%"),
-        "en": ("en-US-JennyNeural", "+2%"),
-    },
     "dominicana": {
         "es": ("es-DO-RamonaNeural", "+3%"),
         "en": ("en-US-AriaNeural", "+2%"),
-    },
-    "ejecutiva": {
-        "es": ("es-MX-DaliaNeural", "+3%"),
-        "en": ("en-US-AriaNeural", "+3%"),
     },
     "masculina": {
         "es": ("es-DO-EmilioNeural", "+3%"),
@@ -121,9 +113,7 @@ VOCES_NEURONALES: dict[str, dict[str, tuple[str, str]]] = {
     },
 }
 VOCES_GEMINI_FALLBACK: dict[str, str] = {
-    "serena": "Aoede",
     "dominicana": "Kore",
-    "ejecutiva": "Leda",
     "masculina": "Orus",
 }
 _TTS_CACHE: dict[tuple[str, str, str], tuple[bytes, str]] = {}
@@ -1195,9 +1185,9 @@ async def generar_voz_neuronal(body: TTSRequest) -> Response:
     if idioma not in {"es", "en"}:
         idioma = "es" if (not body.telefono or es_numero_dominicano(body.telefono)) else "en"
 
-    estilo = (body.estilo or "serena").strip().lower()
+    estilo = (body.estilo or "dominicana").strip().lower()
     if estilo not in VOCES_NEURONALES:
-        estilo = "serena"
+        estilo = "dominicana"
 
     texto_limpio = limpiar_texto_para_voz(body.texto, idioma)
     if not texto_limpio:
@@ -1210,7 +1200,7 @@ async def generar_voz_neuronal(body: TTSRequest) -> Response:
 
     voz_edge, velocidad = VOCES_NEURONALES[estilo][idioma]
     try:
-        comm = edge_tts.Communicate(texto_limpio, voice=voz_edge, rate=velocidad, volume="+65%")
+        comm = edge_tts.Communicate(texto_limpio, voice=voz_edge, rate=velocidad, volume="+15%")
         partes_mp3: list[bytes] = []
         async for chunk in comm.stream():
             if chunk.get("type") == "audio" and chunk.get("data"):
