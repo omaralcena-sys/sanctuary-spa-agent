@@ -158,15 +158,22 @@
       100% { box-shadow: 0 0 0 0 rgba(234, 0, 56, 0); }
     }
 
-    .wave-bar-wrap { display: none; flex: 1; align-items: center; gap: 8px; padding: 8px 14px; background: #ffffff; border-radius: 24px; height: 44px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+    .wave-bar-wrap { display: none; flex: 1; align-items: center; gap: 7px; padding: 8px 12px; background: #ffffff; border-radius: 24px; height: 44px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,0.08); user-select: none; -webkit-user-select: none; }
     .wave-bar-wrap.active { display: flex; }
-    .wave-dot { width: 10px; height: 10px; border-radius: 50%; background: #ea0038; animation: blinkDot 0.9s infinite; flex-shrink: 0; }
+    .trash-cancel-icon { color: #667781; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: transform 0.14s ease, color 0.14s ease; }
+    .trash-cancel-icon.armed { color: #ea0038; transform: scale(1.26) rotate(-10deg); }
+    .wave-dot { width: 9px; height: 9px; border-radius: 50%; background: #ea0038; animation: blinkDot 0.9s infinite; flex-shrink: 0; }
     @keyframes blinkDot {
       0%, 100% { opacity: 1; }
       50% { opacity: 0.25; }
     }
-    .rec-timer { font-size: 0.88rem; font-weight: 600; color: #111b21; min-width: 34px; }
-    .rec-hint { font-size: 0.78rem; color: #667781; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
+    .rec-timer { font-size: 0.86rem; font-weight: 600; color: #111b21; min-width: 34px; flex-shrink: 0; }
+    .rec-hint { font-size: 0.8rem; color: #667781; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; text-align: right; padding-right: 4px; animation: slideHintAnim 1.6s ease-in-out infinite; }
+    .rec-hint.armed { color: #ea0038; font-weight: 600; animation: none; }
+    @keyframes slideHintAnim {
+      0%, 100% { transform: translateX(0); opacity: 0.92; }
+      50% { transform: translateX(-5px); opacity: 0.6; }
+    }
     .wave-bars { display: flex; align-items: center; gap: 3px; height: 22px; }
     .wave-bars span { display: block; width: 3px; background: #1f6fb2; border-radius: 2px; animation: waveAnim 0.75s ease-in-out infinite; }
     .wave-bars span:nth-child(2n) { animation-delay: 0.15s; }
@@ -231,13 +238,18 @@
     <div class="composer">
       <input id="textInput" type="text" placeholder="Mensaje" autocomplete="off" />
       <div class="wave-bar-wrap" id="waveWrap" aria-hidden="true">
+        <span class="trash-cancel-icon" id="trashCancelIcon" title="Desliza a la izquierda para eliminar">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>
+          </svg>
+        </span>
         <span class="wave-dot"></span>
         <span class="rec-timer" id="recTimer">0:00</span>
         <div class="wave-bars">
           <span></span><span></span><span></span><span></span><span></span>
-          <span></span><span></span><span></span>
+          <span></span>
         </div>
-        <span class="rec-hint">Suelta para enviar</span>
+        <span class="rec-hint" id="slideCancelHint">‹ Desliza para cancelar</span>
       </div>
       <button class="btn-send-wa" id="sendBtn" type="button" title="Enviar mensaje" aria-label="Enviar mensaje">
         <span>Enviar</span>
@@ -277,6 +289,8 @@
     const micBtn = document.getElementById("micBtn");
     const waveWrap = document.getElementById("waveWrap");
     const recTimerEl = document.getElementById("recTimer");
+    const trashCancelIcon = document.getElementById("trashCancelIcon");
+    const slideCancelHint = document.getElementById("slideCancelHint");
     const statusEl = document.getElementById("status");
     const ttsToggle = document.getElementById("ttsToggle");
     const voiceStyleSelect = document.getElementById("voiceStyleSelect");
@@ -748,6 +762,10 @@
     let holdStartMs = 0;
     let shouldSendAudio = false;
     let recInterval = null;
+    let pointerStartX = 0;
+    let swipeCancelled = false;
+    const SWIPE_ARM_PX = -42;
+    const SWIPE_CANCEL_PX = -78;
 
     function updateRecTimer() {
       const secs = Math.max(0, Math.floor((Date.now() - holdStartMs) / 1000));
@@ -756,11 +774,21 @@
       recTimerEl.textContent = `${m}:${s < 10 ? "0" : ""}${s}`;
     }
 
+    function resetSwipeVisuals() {
+      micBtn.style.transform = "";
+      micBtn.style.transition = "";
+      trashCancelIcon.classList.remove("armed");
+      slideCancelHint.classList.remove("armed");
+      slideCancelHint.textContent = "‹ Desliza para cancelar";
+      slideCancelHint.style.opacity = "";
+    }
+
     function resetRecordingUI() {
       if (recInterval) {
         clearInterval(recInterval);
         recInterval = null;
       }
+      resetSwipeVisuals();
       micBtn.classList.remove("recording");
       waveWrap.classList.remove("active");
       textEl.style.display = "";
@@ -857,12 +885,20 @@
       }
     }
 
-    function endHoldRecording(cancelled = false) {
+    function endHoldRecording(cancelled = false, notifyCancel = false) {
       if (!isHoldingMic && (!mediaRecorder || mediaRecorder.state !== "recording")) {
+        resetSwipeVisuals();
         return;
       }
       isHoldingMic = false;
       const elapsedMs = Date.now() - holdStartMs;
+
+      if (cancelled && notifyCancel) {
+        if (navigator.vibrate) {
+          try { navigator.vibrate(35); } catch (_) {}
+        }
+        showToast("🗑️ Nota de voz cancelada");
+      }
 
       if (mediaRecorder && mediaRecorder.state === "recording") {
         if (!cancelled && elapsedMs >= 450) {
@@ -888,19 +924,61 @@
       try { micBtn.setPointerCapture(e.pointerId); } catch (_) {}
       if (isHoldingMic) return;
       isHoldingMic = true;
+      swipeCancelled = false;
+      pointerStartX = e.clientX;
+      resetSwipeVisuals();
       stopAllSpeech();
       unlockAudioEngine();
       beginHoldRecording();
     });
 
+    micBtn.addEventListener("pointermove", (e) => {
+      if (!isHoldingMic || swipeCancelled) return;
+      const deltaX = e.clientX - pointerStartX;
+      if (deltaX >= 0) {
+        resetSwipeVisuals();
+        return;
+      }
+      const clampedX = Math.max(-110, deltaX);
+      micBtn.style.transition = "none";
+      micBtn.style.transform = `translateX(${clampedX}px) scale(1.08)`;
+
+      if (deltaX <= SWIPE_ARM_PX) {
+        trashCancelIcon.classList.add("armed");
+        slideCancelHint.classList.add("armed");
+        slideCancelHint.textContent = "Suelta o sigue al zafacón";
+      } else {
+        trashCancelIcon.classList.remove("armed");
+        slideCancelHint.classList.remove("armed");
+        slideCancelHint.textContent = "‹ Desliza para cancelar";
+      }
+
+      // Si deslizó hasta el umbral izquierdo del zafacón, descarta la nota de inmediato igual que WhatsApp
+      if (deltaX <= SWIPE_CANCEL_PX) {
+        swipeCancelled = true;
+        endHoldRecording(true, true);
+      }
+    });
+
     micBtn.addEventListener("pointerup", (e) => {
       e.preventDefault();
       try { micBtn.releasePointerCapture(e.pointerId); } catch (_) {}
-      endHoldRecording(false);
+      if (swipeCancelled) {
+        swipeCancelled = false;
+        resetSwipeVisuals();
+        return;
+      }
+      const deltaX = e.clientX - pointerStartX;
+      if (deltaX <= SWIPE_ARM_PX) {
+        endHoldRecording(true, true);
+        return;
+      }
+      endHoldRecording(false, false);
     });
 
     micBtn.addEventListener("pointercancel", () => {
-      endHoldRecording(true);
+      swipeCancelled = false;
+      endHoldRecording(true, false);
     });
   </script>
 </body>
