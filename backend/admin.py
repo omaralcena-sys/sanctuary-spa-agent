@@ -238,7 +238,14 @@ def _verificar_clave(clave: str) -> bool:
     fila = _sb().table("admin_acceso").select("sal,hash_clave").eq("id", 1).limit(1).execute().data
     if not fila:
         raise HTTPException(status_code=503, detail="El panel aún no tiene clave configurada")
-    return hmac.compare_digest(_hash_clave(clave, fila[0]["sal"]), fila[0]["hash_clave"])
+    sal, esperado = fila[0]["sal"], fila[0]["hash_clave"]
+    candidatas = [clave.strip()]
+    compacta = re.sub(r"[\s\-\.]+", "", clave.strip()).upper()
+    if len(compacta) == 15 and compacta.startswith("SPA"):
+        con_guiones = f"{compacta[:3]}-{compacta[3:7]}-{compacta[7:11]}-{compacta[11:15]}"
+        if con_guiones not in candidatas:
+            candidatas.append(con_guiones)
+    return any(hmac.compare_digest(_hash_clave(c, sal), esperado) for c in candidatas)
 
 
 # ---------------------------------------------------------------------------
@@ -459,16 +466,8 @@ class LoginBody(BaseModel):
 
 @router.post("/api/login")
 async def login(body: LoginBody, request: Request) -> dict[str, Any]:
-    ip = (request.headers.get("x-forwarded-for", "") or (request.client.host if request.client else "?")).split(",")[0].strip()
-    ahora = time.time()
-    recientes = [t for t in _intentos.get(ip, []) if ahora - t < 600]
-    if len(recientes) >= 5:
-        raise HTTPException(status_code=429, detail="Demasiados intentos. Espera 10 minutos.")
     if not _verificar_clave((body.clave or "").strip()):
-        recientes.append(ahora)
-        _intentos[ip] = recientes
         raise HTTPException(status_code=401, detail="Clave incorrecta")
-    _intentos.pop(ip, None)
     return {"token": _emitir_token(), "horas": 12}
 
 

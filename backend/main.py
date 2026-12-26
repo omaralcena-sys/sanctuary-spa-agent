@@ -27,7 +27,7 @@ except ImportError:  # ejecución directa desde la carpeta backend/
 
 load_dotenv()
 
-APP_VERSION = "0.6.0"
+APP_VERSION = "0.6.1"
 app = FastAPI(title="Sanctuary Spa AI Agent", version=APP_VERSION)
 
 WHATSAPP_VERIFY_TOKEN = os.getenv("WHATSAPP_VERIFY_TOKEN", "sanctuary-spa-verify-token")
