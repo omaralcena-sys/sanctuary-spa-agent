@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex,nofollow" />
+  <title>Panel de Control — Sanctuary Spa Agente</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <style>
+    :root { --azul:#1b4f72; --azul2:#1f6fb2; --fondo:#e9eef3; --tarjeta:#ffffff; --texto:#17232e; --suave:#5b6b77; --ok:#1e8e5a; --mal:#d64545; --aviso:#d98c1f; --borde:#d5dde5; }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    body { margin:0; background:var(--fondo); color:var(--texto); }
+    header { background:var(--azul); color:#fff; padding:12px 18px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:20; box-shadow:0 2px 6px rgba(0,0,0,.2); }
+    header h1 { margin:0; font-size:1.05rem; font-weight:650; }
+    header small { opacity:.8; font-weight:400; }
+    .controles { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    select, input[type=text], input[type=date], input[type=password], input[type=tel] { padding:7px 10px; border:1px solid var(--borde); border-radius:10px; font-size:.88rem; background:#fff; color:var(--texto); }
+    button { padding:7px 13px; border:none; border-radius:10px; background:var(--azul2); color:#fff; font-weight:600; font-size:.85rem; cursor:pointer; }
+    button.sec { background:#fff; color:var(--azul); border:1px solid var(--azul); }
+    button.hdr { background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.35); color:#fff; }
+    button.peligro { background:var(--mal); }
+    button:disabled { opacity:.5; cursor:default; }
+    .chk { display:flex; align-items:center; gap:6px; font-size:.85rem; cursor:pointer; user-select:none; }
+    nav { display:flex; gap:6px; overflow-x:auto; padding:10px 14px 0; }
+    nav button { background:#fff; color:var(--azul); border:1px solid var(--borde); border-bottom:none; border-radius:10px 10px 0 0; padding:9px 15px; white-space:nowrap; }
+    nav button.act { background:var(--azul2); color:#fff; border-color:var(--azul2); }
+    main { padding:14px; max-width:1300px; margin:0 auto; }
+    .banner { background:#fff6e0; border:1px solid #f0d58c; color:#7a5a0b; padding:9px 14px; border-radius:12px; margin-bottom:12px; font-size:.88rem; display:none; }
+    .rejilla { display:grid; gap:12px; }
+    .kpis { grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); margin-bottom:12px; }
+    .dos { grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); margin-bottom:12px; }
+    .card { background:var(--tarjeta); border-radius:14px; padding:14px 16px; box-shadow:0 1px 3px rgba(0,0,0,.08); min-width:0; }
+    .card h2 { margin:0 0 10px; font-size:.95rem; color:var(--azul); }
+    .kpi .num { font-size:1.9rem; font-weight:700; color:var(--azul); line-height:1.1; }
+    .kpi .etq { color:var(--suave); font-size:.82rem; margin-top:4px; }
+    .kpi .sub { font-size:.78rem; color:var(--suave); margin-top:2px; }
+    .kpi.alerta .num { color:var(--mal); }
+    .tabla-wrap { overflow:auto; max-height:460px; }
+    table { width:100%; border-collapse:collapse; font-size:.85rem; }
+    th { text-align:left; background:#f2f6fa; color:var(--azul); padding:8px 9px; position:sticky; top:0; z-index:1; white-space:nowrap; }
+    td { padding:8px 9px; border-top:1px solid #eef2f6; vertical-align:top; }
+    tr.fila { cursor:pointer; }
+    tr.fila:hover td { background:#f7fafd; }
+    tr.detalle td { background:#f7fafd; white-space:pre-wrap; line-height:1.45; }
+    .pill { display:inline-block; padding:2px 9px; border-radius:20px; font-size:.75rem; font-weight:600; background:#e3eef8; color:var(--azul); white-space:nowrap; }
+    .pill.ok { background:#dff3e8; color:var(--ok); } .pill.mal { background:#fbe3e3; color:var(--mal); } .pill.av { background:#fdeccc; color:#9a6208; }
+    .filtros { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; align-items:center; }
+    .calor { display:grid; grid-template-columns:36px repeat(24,1fr); gap:2px; font-size:.62rem; align-items:center; }
+    .calor .h { text-align:center; color:var(--suave); }
+    .calor .d { color:var(--suave); font-size:.72rem; }
+    .calor .c { height:20px; border-radius:3px; }
+    .vacio { color:var(--suave); padding:14px 4px; text-align:center; font-size:.9rem; }
+    .salud-lista { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; }
+    .led { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:7px; background:#aaa; }
+    .led.ok { background:var(--ok); } .led.mal { background:var(--mal); }
+    canvas { max-height:300px; }
+    #login { max-width:380px; margin:12vh auto; background:#fff; padding:26px; border-radius:16px; box-shadow:0 6px 24px rgba(0,0,0,.14); text-align:center; }
+    #login h2 { margin:0 0 6px; color:var(--azul); } #login p { color:var(--suave); font-size:.9rem; margin:0 0 16px; }
+    #login input { width:100%; margin-bottom:12px; padding:12px; font-size:1rem; text-align:center; letter-spacing:1px; }
+    #login button { width:100%; padding:12px; font-size:1rem; }
+    .err { color:var(--mal); font-size:.85rem; min-height:20px; margin-top:6px; }
+    .oculto { display:none !important; }
+    .fila-form { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; align-items:center; }
+    @media (max-width:640px) { .dos { grid-template-columns:1fr; } .kpi .num { font-size:1.5rem; } }
+  </style>
+</head>
+<body>
+  <div id="login">
+    <h2>Sanctuary Spa</h2>
+    <p>Panel de control del agente.<br />Ingresa tu clave de administrador.</p>
+    <input id="claveInput" type="password" placeholder="Clave de acceso" autocomplete="current-password" />
+    <button id="entrarBtn" type="button">Entrar</button>
+    <div class="err" id="loginErr"></div>
+  </div>
+
+  <div id="app" class="oculto">
+    <header>
+      <h1>🌿 Sanctuary Spa — Panel del Agente <small id="verTxt"></small></h1>
+      <div class="controles">
+        <select id="dias" aria-label="Período">
+          <option value="7">Últimos 7 días</option>
+          <option value="30" selected>Últimos 30 días</option>
+          <option value="90">Últimos 90 días</option>
+        </select>
+        <label class="chk"><input type="checkbox" id="demoChk" /> Datos de ejemplo</label>
+        <button class="hdr" id="refrescarBtn" type="button">↻ Actualizar</button>
+        <button class="hdr" id="claveBtn" type="button">🔑 Clave</button>
+        <button class="hdr" id="salirBtn" type="button">Salir</button>
+      </div>
+    </header>
+    <nav id="tabs">
+      <button data-tab="resumen" class="act">Resumen</button>
+      <button data-tab="vivo">En vivo</button>
+      <button data-tab="conv">Conversaciones</button>
+      <button data-tab="reservas">Reservas SpaTime</button>
+      <button data-tab="accesos">Accesos</button>
+      <button data-tab="salud">Salud</button>
+    </nav>
+    <main>
+      <div class="banner" id="banner"></div>
+
+      <section id="tab-resumen">
+        <div class="rejilla kpis" id="kpis"></div>
+        <div class="rejilla dos">
+          <div class="card"><h2>Lo que más preguntan (temas y servicios)</h2><canvas id="chTemas"></canvas></div>
+          <div class="card"><h2>Consultas por categoría</h2><canvas id="chCats"></canvas></div>
+        </div>
+        <div class="rejilla dos">
+          <div class="card"><h2>Dispositivos</h2><canvas id="chDisp"></canvas></div>
+          <div class="card"><h2>Mensajes por día</h2><canvas id="chDias"></canvas></div>
+        </div>
+        <div class="rejilla dos">
+          <div class="card"><h2>Horas pico (hora de República Dominicana)</h2><canvas id="chHoras"></canvas></div>
+          <div class="card"><h2>Mapa de calor: día de la semana × hora</h2><div id="calor"></div></div>
+        </div>
+        <div class="card" style="margin-bottom:12px">
+          <h2>Vacíos de conocimiento — lo que falta enseñarle al agente</h2>
+          <div class="tabla-wrap"><table><thead><tr><th>Tema</th><th>Categoría</th><th>Veces</th><th>Ejemplos de preguntas</th><th>Última</th></tr></thead><tbody id="vacios"></tbody></table></div>
+        </div>
+        <div class="rejilla dos">
+          <div class="card"><h2>Uso por puesto</h2><canvas id="chPuestos"></canvas></div>
+          <div class="card"><h2>Herramienta usada por el agente</h2><canvas id="chHerr"></canvas></div>
+        </div>
+      </section>
+
+      <section id="tab-vivo" class="oculto">
+        <div class="rejilla kpis" id="vivoKpis"></div>
+        <div class="card"><h2>Usuarios conectados (actividad en los últimos 5 minutos)</h2>
+          <div class="tabla-wrap"><table><thead><tr><th>Usuario</th><th>Puesto</th><th>Dispositivo</th><th>Última actividad</th></tr></thead><tbody id="vivoTabla"></tbody></table></div>
+          <p style="color:var(--suave);font-size:.8rem;margin:8px 0 0">Se actualiza solo cada 20 segundos.</p>
+        </div>
+      </section>
+
+      <section id="tab-conv" class="oculto">
+        <div class="card">
+          <h2>Explorador de conversaciones</h2>
+          <div class="filtros">
+            <input type="date" id="fDesde" title="Desde" /> <input type="date" id="fHasta" title="Hasta" />
+            <input type="text" id="fUsuario" placeholder="Usuario o puesto" />
+            <select id="fCat"><option value="">Todas las categorías</option></select>
+            <select id="fDisp"><option value="">Todos los dispositivos</option><option>Android</option><option>iOS</option><option>Web/Desktop</option><option>WhatsApp</option><option>Desconocido</option></select>
+            <label class="chk"><input type="checkbox" id="fVacios" /> Solo sin respuesta clara</label>
+            <button id="buscarBtn" type="button">Buscar</button>
+          </div>
+          <div class="tabla-wrap"><table><thead><tr><th>Fecha (RD)</th><th>Usuario</th><th>Categoría / tema</th><th>Mensaje</th><th>Herramienta</th><th>Tiempo</th><th>Disp.</th></tr></thead><tbody id="convTabla"></tbody></table></div>
+          <p style="color:var(--suave);font-size:.8rem;margin:8px 0 0">Toca una fila para ver la pregunta y la respuesta completas.</p>
+        </div>
+      </section>
+
+      <section id="tab-reservas" class="oculto">
+        <div class="rejilla kpis" id="resKpis"></div>
+        <div class="card"><h2>Reservas creadas por el agente</h2>
+          <div class="tabla-wrap"><table><thead><tr><th>Código</th><th>Cliente</th><th>Servicio</th><th>Fecha</th><th>Hora</th><th>Estado</th><th>Creada por</th><th>En SpaTime</th></tr></thead><tbody id="resTabla"></tbody></table></div>
+          <p style="color:var(--suave);font-size:.8rem;margin:8px 0 0">Las reservas con código numérico tienen el número oficial de SpaTime. Las que empiezan con “SPA-” solo se guardaron internamente (versiones anteriores) y no están en recepción.</p>
+        </div>
+      </section>
+
+      <section id="tab-accesos" class="oculto">
+        <div class="card"><h2>Personas autorizadas a usar el agente</h2>
+          <div class="tabla-wrap"><table><thead><tr><th>Nombre</th><th>Puesto</th><th>Teléfono</th><th>Rol</th><th>Acceso</th></tr></thead><tbody id="accTabla"></tbody></table></div>
+          <div class="fila-form">
+            <strong style="font-size:.85rem;color:var(--azul)">Agregar:</strong>
+            <input type="text" id="nNombre" placeholder="Nombre completo" />
+            <input type="tel" id="nTel" placeholder="Teléfono (10 dígitos)" />
+            <input type="text" id="nPuesto" placeholder="Puesto" />
+            <button id="nAgregar" type="button">Agregar persona</button>
+          </div>
+          <div class="err" id="accMsg"></div>
+          <p style="color:var(--suave);font-size:.8rem;margin:4px 0 0">Los teléfonos se muestran ocultos por privacidad. Aquí no se cambia ningún perfil público.</p>
+        </div>
+      </section>
+
+      <section id="tab-salud" class="oculto">
+        <div class="card"><h2>Estado del sistema</h2><div class="salud-lista" id="saludLista"></div></div>
+      </section>
+    </main>
+  </div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmtFecha = (iso) => new Date(iso).toLocaleString("es-DO", { timeZone: "America/Santo_Domingo", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+  const hace = (iso) => { const s = Math.max(0, Math.round((Date.now() - new Date(iso)) / 1000)); return s < 60 ? `hace ${s}s` : `hace ${Math.round(s / 60)} min`; };
+  const COLORES = ["#1f6fb2", "#2e9cca", "#17a589", "#7d5ba6", "#d98c1f", "#d64545", "#5b6b77", "#8bb8dd", "#4f9d69", "#c76d9a"];
+
+  let token = sessionStorage.getItem("spa_admin_token") || "";
+  let charts = {};
+  let timerVivo = null;
+  let tabActual = "resumen";
+
+  async function api(ruta, opciones = {}) {
+    const res = await fetch("/admin/api/" + ruta, {
+      ...opciones,
+      headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}), ...(opciones.headers || {}) },
+    });
+    const datos = await res.json().catch(() => ({}));
+    if (res.status === 401 && ruta !== "login") { cerrarSesion("Tu sesión venció, vuelve a entrar."); throw new Error("401"); }
+    if (!res.ok) throw new Error(datos.detail || "Error " + res.status);
+    return datos;
+  }
+
+  const demo = () => $("demoChk").checked;
+  const dias = () => $("dias").value;
+  const qDemo = () => (demo() ? "&demo=true" : "");
+
+  function mostrarApp() { $("login").classList.add("oculto"); $("app").classList.remove("oculto"); cargarTodo(); }
+  function cerrarSesion(msg = "") { token = ""; sessionStorage.removeItem("spa_admin_token"); $("app").classList.add("oculto"); $("login").classList.remove("oculto"); $("loginErr").textContent = msg; clearInterval(timerVivo); }
+
+  async function entrar() {
+    $("loginErr").textContent = ""; $("entrarBtn").disabled = true;
+    try {
+      const r = await api("login", { method: "POST", body: JSON.stringify({ clave: $("claveInput").value }) });
+      token = r.token; sessionStorage.setItem("spa_admin_token", token); $("claveInput").value = ""; mostrarApp();
+    } catch (e) { $("loginErr").textContent = e.message; }
+    $("entrarBtn").disabled = false;
+  }
+  $("entrarBtn").onclick = entrar;
+  $("claveInput").addEventListener("keydown", (e) => { if (e.key === "Enter") entrar(); });
+  $("salirBtn").onclick = () => cerrarSesion();
+  $("claveBtn").onclick = async () => {
+    const actual = prompt("Clave actual:"); if (!actual) return;
+    const nueva = prompt("Nueva clave (mínimo 8 caracteres):"); if (!nueva) return;
+    try { await api("cambiar_clave", { method: "POST", body: JSON.stringify({ actual, nueva }) }); alert("Clave cambiada. Guárdala en un lugar seguro."); } catch (e) { alert(e.message); }
+  };
+
+  document.querySelectorAll("#tabs button").forEach((b) => (b.onclick = () => {
+    document.querySelectorAll("#tabs button").forEach((x) => x.classList.remove("act")); b.classList.add("act");
+    tabActual = b.dataset.tab;
+    ["resumen", "vivo", "conv", "reservas", "accesos", "salud"].forEach((t) => $("tab-" + t).classList.toggle("oculto", t !== tabActual));
+    cargarTab();
+  }));
+  $("dias").onchange = cargarTodo; $("demoChk").onchange = () => { localStorage.setItem("spa_admin_demo", demo() ? "1" : "0"); cargarTodo(); };
+  $("refrescarBtn").onclick = cargarTodo; $("buscarBtn").onclick = cargarConversaciones;
+
+  function cargarTodo() { cargarResumen(); cargarTab(); }
+  function cargarTab() {
+    clearInterval(timerVivo);
+    if (tabActual === "vivo") { cargarVivo(); timerVivo = setInterval(cargarVivo, 20000); }
+    else if (tabActual === "conv") cargarConversaciones();
+    else if (tabActual === "reservas") cargarReservas();
+    else if (tabActual === "accesos") cargarAccesos();
+    else if (tabActual === "salud") cargarSalud();
+  }
+
+  function kpi(num, etq, sub = "", alerta = false) { return `<div class="card kpi ${alerta ? "alerta" : ""}"><div class="num">${esc(num)}</div><div class="etq">${esc(etq)}</div><div class="sub">${esc(sub)}</div></div>`; }
+  function grafico(id, cfg) { if (charts[id]) charts[id].destroy(); charts[id] = new Chart($(id), cfg); }
+
+  async function cargarResumen() {
+    try {
+      const d = await api(`resumen?dias=${dias()}${qDemo()}`);
+      const k = d.kpis;
+      const sinDatos = !d.demo && k.total === 0;
+      $("banner").style.display = d.demo || sinDatos ? "block" : "none";
+      $("banner").textContent = d.demo ? "Estás viendo DATOS DE EJEMPLO. Desmarca “Datos de ejemplo” para ver la actividad real." : "Todavía no hay conversaciones registradas. Cada mensaje nuevo al agente aparecerá aquí. Marca “Datos de ejemplo” para previsualizar el panel.";
+      $("verTxt").textContent = "";
+      $("kpis").innerHTML =
+        kpi(k.total.toLocaleString("es-DO"), "Mensajes en el período", `${d.dias} días`) +
+        kpi(k.usuarios_unicos, "Usuarios activos únicos") +
+        kpi(k.tema_top, "Tema más frecuente", `${k.tema_top_total} consultas`) +
+        kpi(k.tasa_fallback + "%", "Sin respuesta clara", `${k.fallbacks} mensajes`, k.tasa_fallback >= 15) +
+        kpi((k.latencia_prom_ms / 1000).toFixed(1) + " s", "Tiempo promedio de respuesta", `p95: ${(k.latencia_p95_ms / 1000).toFixed(1)} s`);
+
+      const topT = d.top_temas;
+      grafico("chTemas", { type: "bar", data: { labels: topT.map((t) => t.tema), datasets: [{ label: "Consultas", data: topT.map((t) => t.total), backgroundColor: "#1f6fb2" }, { label: "Sin respuesta clara", data: topT.map((t) => t.fallbacks), backgroundColor: "#d64545" }] }, options: { indexAxis: "y", plugins: { legend: { position: "bottom" } }, scales: { x: { beginAtZero: true } } } });
+      grafico("chCats", { type: "bar", data: { labels: d.categorias.map((c) => c.categoria), datasets: [{ data: d.categorias.map((c) => c.total), backgroundColor: COLORES }] }, options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } } });
+      grafico("chDisp", { type: "doughnut", data: { labels: d.dispositivos.map((x) => x.dispositivo), datasets: [{ data: d.dispositivos.map((x) => x.total), backgroundColor: COLORES }] }, options: { plugins: { legend: { position: "bottom" } } } });
+      grafico("chDias", { type: "line", data: { labels: d.serie_diaria.map((x) => x.fecha.slice(5)), datasets: [{ label: "Mensajes", data: d.serie_diaria.map((x) => x.total), borderColor: "#1f6fb2", backgroundColor: "rgba(31,111,178,.15)", fill: true, tension: 0.3 }] }, options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } } });
+      grafico("chHoras", { type: "bar", data: { labels: d.horas.map((_, i) => String(i).padStart(2, "0") + ":00"), datasets: [{ data: d.horas, backgroundColor: d.horas.map((v) => (v === Math.max(...d.horas) && v > 0 ? "#d98c1f" : "#2e9cca")) }] }, options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } } });
+      grafico("chPuestos", { type: "bar", data: { labels: d.puestos.map((x) => x.puesto), datasets: [{ data: d.puestos.map((x) => x.total), backgroundColor: "#7d5ba6" }] }, options: { indexAxis: "y", plugins: { legend: { display: false } } } });
+      grafico("chHerr", { type: "doughnut", data: { labels: d.herramientas.map((x) => x.herramienta), datasets: [{ data: d.herramientas.map((x) => x.total), backgroundColor: COLORES }] }, options: { plugins: { legend: { position: "bottom" } } } });
+
+      const mx = Math.max(1, ...d.mapa_calor.valores.flat());
+      let h = '<div class="calor"><div></div>' + Array.from({ length: 24 }, (_, i) => `<div class="h">${i % 3 === 0 ? i : ""}</div>`).join("");
+      d.mapa_calor.valores.forEach((fila, di) => {
+        h += `<div class="d">${d.mapa_calor.dias[di]}</div>` + fila.map((v, hi) => `<div class="c" title="${d.mapa_calor.dias[di]} ${hi}:00 — ${v} mensajes" style="background:rgba(31,111,178,${v ? 0.12 + 0.88 * (v / mx) : 0.05})"></div>`).join("");
+      });
+      $("calor").innerHTML = h + "</div>";
+
+      $("vacios").innerHTML = d.vacios.length
+        ? d.vacios.map((v) => `<tr><td><strong>${esc(v.tema)}</strong></td><td><span class="pill">${esc(v.categoria)}</span></td><td><span class="pill mal">${v.repeticiones}</span></td><td>${v.ejemplos.map((e) => "• " + esc(e)).join("<br>")}</td><td>${hace(v.ultima)}</td></tr>`).join("")
+        : '<tr><td colspan="5" class="vacio">Sin vacíos detectados en este período 🎉</td></tr>';
+    } catch (e) { if (e.message !== "401") $("banner").style.display = "block", $("banner").textContent = "No se pudo cargar el resumen: " + e.message; }
+  }
+
+  async function cargarVivo() {
+    try {
+      const d = await api("en_linea?" + (demo() ? "demo=true" : ""));
+      $("vivoKpis").innerHTML = kpi(d.en_linea.length, "En línea ahora", "últimos 5 minutos") + kpi(d.activos_hoy, "Usuarios activos hoy");
+      $("vivoTabla").innerHTML = d.en_linea.length ? d.en_linea.map((u) => `<tr><td><span class="led ok"></span>${esc(u.usuario)}</td><td>${esc(u.puesto)}</td><td>${esc(u.dispositivo)}</td><td>${hace(u.ultima)}</td></tr>`).join("") : '<tr><td colspan="4" class="vacio">Nadie conectado en este momento</td></tr>';
+    } catch (e) {}
+  }
+
+  async function cargarConversaciones() {
+    const p = new URLSearchParams({ dias: dias(), limite: 150 });
+    if ($("fDesde").value) p.set("desde", $("fDesde").value); if ($("fHasta").value) p.set("hasta", $("fHasta").value);
+    if ($("fUsuario").value.trim()) p.set("usuario", $("fUsuario").value.trim()); if ($("fCat").value) p.set("categoria", $("fCat").value);
+    if ($("fDisp").value) p.set("dispositivo", $("fDisp").value); if ($("fVacios").checked) p.set("solo_vacios", "true"); if (demo()) p.set("demo", "true");
+    try {
+      const d = await api("conversaciones?" + p.toString());
+      if ($("fCat").options.length <= 1) ["Reservas SpaTime", "Precios/Menú", "Hidroterapia/Salón", "Protocolos/SOP", "Inventario/Productos", "Perfiles de Equipo", "Gimnasio/Bienestar", "Otro"].forEach((c) => $("fCat").add(new Option(c, c)));
+      $("convTabla").innerHTML = d.filas.length ? d.filas.map((f, i) => `
+        <tr class="fila" data-i="${i}"><td>${fmtFecha(f.created_at)}</td><td>${esc(f.usuario_nombre)}<br><small style="color:var(--suave)">${esc(f.puesto)}</small></td>
+        <td><span class="pill ${f.satisfaccion_o_fallback ? "mal" : ""}">${esc(f.categoria_consulta)}</span><br><small>${esc(f.servicio_o_tema)}</small></td>
+        <td>${esc((f.mensaje_usuario || "").slice(0, 90))}</td><td><small>${esc(f.herramienta_usada)}</small></td><td>${((f.tiempo_respuesta_ms || 0) / 1000).toFixed(1)} s</td><td>${esc(f.dispositivo_cliente)}</td></tr>
+        <tr class="detalle oculto" id="det${i}"><td colspan="7"><strong>Pregunta:</strong> ${esc(f.mensaje_usuario)}\n\n<strong>Respuesta del agente:</strong> ${esc(f.respuesta_agente)}</td></tr>`).join("") : '<tr><td colspan="7" class="vacio">No hay conversaciones con esos filtros</td></tr>';
+      document.querySelectorAll("#convTabla tr.fila").forEach((tr) => (tr.onclick = () => $("det" + tr.dataset.i).classList.toggle("oculto")));
+    } catch (e) { if (e.message !== "401") $("convTabla").innerHTML = `<tr><td colspan="7" class="vacio">Error: ${esc(e.message)}</td></tr>`; }
+  }
+
+  async function cargarReservas() {
+    try {
+      const d = await api("reservas?" + (demo() ? "demo=true" : ""));
+      $("resKpis").innerHTML = kpi(d.confirmadas_spatime, "Confirmadas en SpaTime", "con número oficial") + kpi(d.solo_internas, "Solo internas (sin SpaTime)", "códigos SPA-…", d.solo_internas > 0);
+      $("resTabla").innerHTML = d.filas.length ? d.filas.map((r) => `<tr><td><strong>${esc(r.codigo_reserva)}</strong></td><td>${esc(r.cliente)}</td><td>${esc(r.servicio)}</td><td>${esc(r.fecha_cita)}</td><td>${esc(r.hora_cita)}</td><td><span class="pill ${r.estado === "confirmada" ? "ok" : r.estado === "cancelada" ? "mal" : "av"}">${esc(r.estado)}</span></td><td>${esc(r.creado_por || "—")}</td><td>${r.en_spatime ? '<span class="pill ok">Sí</span>' : '<span class="pill mal">No</span>'}</td></tr>`).join("") : '<tr><td colspan="8" class="vacio">Sin reservas</td></tr>';
+    } catch (e) {}
+  }
+
+  async function cargarAccesos() {
+    try {
+      const d = await api("accesos");
+      $("accTabla").innerHTML = d.filas.map((u) => `<tr><td>${esc(u.nombre)}</td><td>${esc(u.puesto)}</td><td>${esc(u.telefono)}</td><td>${esc(u.rol)}</td><td><button class="${u.activo ? "sec" : ""}" data-id="${u.id}" data-act="${u.activo ? "0" : "1"}">${u.activo ? "Activo — desactivar" : "Inactivo — activar"}</button></td></tr>`).join("");
+      document.querySelectorAll("#accTabla button").forEach((b) => (b.onclick = async () => { await api("accesos/toggle", { method: "POST", body: JSON.stringify({ id: Number(b.dataset.id), activo: b.dataset.act === "1" }) }); cargarAccesos(); }));
+    } catch (e) {}
+  }
+  $("nAgregar").onclick = async () => {
+    $("accMsg").textContent = "";
+    try {
+      await api("accesos/nuevo", { method: "POST", body: JSON.stringify({ nombre: $("nNombre").value, telefono: $("nTel").value, puesto: $("nPuesto").value || "Equipo Sanctuary Spa" }) });
+      $("nNombre").value = $("nTel").value = $("nPuesto").value = ""; cargarAccesos();
+    } catch (e) { $("accMsg").textContent = e.message; }
+  };
+
+  async function cargarSalud() {
+    $("saludLista").innerHTML = '<div class="vacio">Comprobando servicios…</div>';
+    try {
+      const s = await api("salud");
+      const item = (ok, titulo, detalle) => `<div class="card" style="box-shadow:none;border:1px solid var(--borde)"><strong><span class="led ${ok ? "ok" : "mal"}"></span>${esc(titulo)}</strong><div class="sub" style="color:var(--suave);margin-top:6px;font-size:.85rem">${detalle}</div></div>`;
+      $("verTxt").textContent = "v" + s.version;
+      $("saludLista").innerHTML =
+        item(true, "Servidor del agente", `Versión ${esc(s.version)}<br>Hora RD: ${esc(s.hora_servidor_rd)}`) +
+        item(s.supabase.ok, "Base de datos (Supabase)", s.supabase.ok ? `Responde en ${s.supabase.ms} ms` : "Sin respuesta") +
+        item(s.spatime.ok, "Conexión con SpaTime", s.spatime.ok ? `Responde en ${s.spatime.ms} ms` : "No responde: las reservas podrían fallar") +
+        item(s.errores_24h === 0, "Errores en 24 horas", `${s.errores_24h} de ${s.mensajes_24h} mensajes${s.ultimo_error ? "<br>Último: " + hace(s.ultimo_error) : ""}`) +
+        item(s.latencia_prom_24h_ms < 8000, "Velocidad promedio (24 h)", `${(s.latencia_prom_24h_ms / 1000).toFixed(1)} segundos por respuesta`);
+    } catch (e) { if (e.message !== "401") $("saludLista").innerHTML = `<div class="vacio">Error: ${esc(e.message)}</div>`; }
+  }
+
+  $("demoChk").checked = localStorage.getItem("spa_admin_demo") === "1";
+  if (token) mostrarApp();
+})();
+</script>
+</body>
+</html>

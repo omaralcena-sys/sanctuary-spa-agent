@@ -753,17 +753,22 @@
     textEl.addEventListener("keydown", (e) => { if (e.key === "Enter") { unlockAudioEngine(); sendText(); } });
 
     // =========================================================================
-    // GRABACIÓN ESTILO WHATSAPP: MANTENER PRESIONADO Y SOLTAR PARA ENVIAR
+    // GRABACIÓN DUAL ESTILO WHATSAPP:
+    // 1) Toque rápido: inicia grabación manos libres; toca 🎤 para enviar o 🗑️ para cancelar
+    // 2) Mantener presionado: graba mientras mantienes y envía al soltar (desliza ← para cancelar)
     // =========================================================================
     let mediaRecorder = null;
     let activeStream = null;
     let audioChunks = [];
     let isHoldingMic = false;
+    let isTapLocked = false;
+    let pointerDownMs = 0;
     let holdStartMs = 0;
     let shouldSendAudio = false;
     let recInterval = null;
     let pointerStartX = 0;
     let swipeCancelled = false;
+    const TAP_THRESHOLD_MS = 320;
     const SWIPE_ARM_PX = -42;
     const SWIPE_CANCEL_PX = -78;
 
@@ -774,10 +779,24 @@
       recTimerEl.textContent = `${m}:${s < 10 ? "0" : ""}${s}`;
     }
 
+    function applyTapLockedVisuals() {
+      micBtn.style.transform = "";
+      micBtn.style.transition = "";
+      trashCancelIcon.classList.remove("armed");
+      trashCancelIcon.style.cursor = "pointer";
+      trashCancelIcon.title = "Cancelar nota de voz";
+      slideCancelHint.classList.remove("armed");
+      slideCancelHint.textContent = "Toca 🎤 para enviar · 🗑️ cancelar";
+      slideCancelHint.style.opacity = "1";
+      statusEl.textContent = "Grabando (toca 🎤 para enviar)...";
+    }
+
     function resetSwipeVisuals() {
       micBtn.style.transform = "";
       micBtn.style.transition = "";
       trashCancelIcon.classList.remove("armed");
+      trashCancelIcon.style.cursor = "";
+      trashCancelIcon.title = "";
       slideCancelHint.classList.remove("armed");
       slideCancelHint.textContent = "‹ Desliza para cancelar";
       slideCancelHint.style.opacity = "";
@@ -788,6 +807,8 @@
         clearInterval(recInterval);
         recInterval = null;
       }
+      isTapLocked = false;
+      isHoldingMic = false;
       resetSwipeVisuals();
       micBtn.classList.remove("recording");
       waveWrap.classList.remove("active");
@@ -799,6 +820,7 @@
       const telNormalizado = normalizePhone(phoneEl.value.trim());
       if (!telNormalizado) {
         isHoldingMic = false;
+        isTapLocked = false;
         showPhoneEditBar(true);
         showToast("Ingresa tu teléfono arriba y pulsa Actualizar");
         phoneEl.focus();
@@ -807,10 +829,9 @@
 
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        // Si el navegador pidió permiso por primera vez y el usuario ya soltó el botón, no grabamos en vacío
-        if (!isHoldingMic) {
+        // Si el usuario canceló mientras el navegador pedía permiso, no grabamos en vacío
+        if (!isHoldingMic && !isTapLocked) {
           stream.getTracks().forEach(t => t.stop());
-          showToast("Micrófono activado: mantén presionado para hablar y suelta para enviar");
           return;
         }
 
@@ -875,10 +896,15 @@
         micBtn.classList.add("recording");
         textEl.style.display = "none";
         waveWrap.classList.add("active");
-        statusEl.textContent = "Grabando audio...";
+        if (isTapLocked) {
+          applyTapLockedVisuals();
+        } else {
+          statusEl.textContent = "Grabando audio...";
+        }
         recInterval = setInterval(updateRecTimer, 250);
       } catch (err) {
         isHoldingMic = false;
+        isTapLocked = false;
         resetRecordingUI();
         statusEl.textContent = "En línea";
         addMsg("No se pudo acceder al micrófono: " + err.message, "bot");
@@ -886,11 +912,13 @@
     }
 
     function endHoldRecording(cancelled = false, notifyCancel = false) {
-      if (!isHoldingMic && (!mediaRecorder || mediaRecorder.state !== "recording")) {
+      const wasTapLocked = isTapLocked;
+      if (!isHoldingMic && !wasTapLocked && (!mediaRecorder || mediaRecorder.state !== "recording")) {
         resetSwipeVisuals();
         return;
       }
       isHoldingMic = false;
+      isTapLocked = false;
       const elapsedMs = Date.now() - holdStartMs;
 
       if (cancelled && notifyCancel) {
@@ -901,12 +929,12 @@
       }
 
       if (mediaRecorder && mediaRecorder.state === "recording") {
-        if (!cancelled && elapsedMs >= 450) {
+        if (!cancelled && (wasTapLocked || elapsedMs >= 320)) {
           shouldSendAudio = true;
         } else {
           shouldSendAudio = false;
           if (!cancelled) {
-            showToast("Mantén presionado para grabar y suelta para enviar");
+            showToast("Audio muy corto: toca una vez para grabar o mantén presionado");
           }
         }
         mediaRecorder.stop();
@@ -918,13 +946,28 @@
 
     micBtn.addEventListener("contextmenu", (e) => e.preventDefault());
 
+    // En modo manos libres (toque rápido), tocar el zafacón cancela la grabación al instante
+    trashCancelIcon.addEventListener("click", (e) => {
+      if (!isTapLocked) return;
+      e.preventDefault();
+      e.stopPropagation();
+      endHoldRecording(true, true);
+    });
+
     micBtn.addEventListener("pointerdown", (e) => {
       if (e.button !== undefined && e.button !== 0) return;
       e.preventDefault();
+      // Si ya está grabando en modo toque rápido (manos libres), este segundo toque detiene y envía
+      if (isTapLocked) {
+        endHoldRecording(false, false);
+        return;
+      }
       try { micBtn.setPointerCapture(e.pointerId); } catch (_) {}
       if (isHoldingMic) return;
       isHoldingMic = true;
+      isTapLocked = false;
       swipeCancelled = false;
+      pointerDownMs = Date.now();
       pointerStartX = e.clientX;
       resetSwipeVisuals();
       stopAllSpeech();
@@ -933,7 +976,7 @@
     });
 
     micBtn.addEventListener("pointermove", (e) => {
-      if (!isHoldingMic || swipeCancelled) return;
+      if (!isHoldingMic || isTapLocked || swipeCancelled) return;
       const deltaX = e.clientX - pointerStartX;
       if (deltaX >= 0) {
         resetSwipeVisuals();
@@ -968,15 +1011,26 @@
         resetSwipeVisuals();
         return;
       }
+      if (!isHoldingMic) return;
       const deltaX = e.clientX - pointerStartX;
       if (deltaX <= SWIPE_ARM_PX) {
         endHoldRecording(true, true);
         return;
       }
+      // Toque rápido (< 320ms): queda grabando en manos libres hasta tocar 🎤 de nuevo o 🗑️
+      const pressDurationMs = Date.now() - pointerDownMs;
+      if (pressDurationMs < TAP_THRESHOLD_MS) {
+        isHoldingMic = false;
+        isTapLocked = true;
+        applyTapLockedVisuals();
+        return;
+      }
+      // Mantener presionado: suelta para enviar
       endHoldRecording(false, false);
     });
 
     micBtn.addEventListener("pointercancel", () => {
+      if (isTapLocked) return;
       swipeCancelled = false;
       endHoldRecording(true, false);
     });
