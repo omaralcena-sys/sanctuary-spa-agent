@@ -14,15 +14,20 @@ import edge_tts
 import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
-from fastapi.responses import FileResponse, PlainTextResponse, Response
+from fastapi.responses import FileResponse, PlainTextResponse, RedirectResponse, Response
 from google import genai
 from google.genai import types
 from pydantic import BaseModel
 from supabase import Client, ClientOptions, create_client
 
+try:
+    from backend import admin as panel
+except ImportError:  # ejecución directa desde la carpeta backend/
+    import admin as panel
+
 load_dotenv()
 
-APP_VERSION = "0.5.2"
+APP_VERSION = "0.6.0"
 app = FastAPI(title="Sanctuary Spa AI Agent", version=APP_VERSION)
 
 WHATSAPP_VERIFY_TOKEN = os.getenv("WHATSAPP_VERIFY_TOKEN", "sanctuary-spa-verify-token")
@@ -1052,11 +1057,23 @@ def construir_herramientas_reservas(nombre_colaborador: str, telefono_colaborado
         return {"ok": bool(res.data), "actualizado": res.data}
 
     return [
-        consultar_disponibilidad_spatime,
-        crear_reserva_spa,
-        consultar_reservas_spa,
-        actualizar_estado_reserva_spa,
+        _con_registro(consultar_disponibilidad_spatime),
+        _con_registro(crear_reserva_spa),
+        _con_registro(consultar_reservas_spa),
+        _con_registro(actualizar_estado_reserva_spa),
     ]
+
+
+def _con_registro(funcion):
+    """Envuelve una herramienta para anotar en el panel cuándo el agente la usa (conserva firma y docstring)."""
+    import functools
+
+    @functools.wraps(funcion)
+    def envoltura(*args, **kwargs):
+        panel.marcar_herramienta(funcion.__name__)
+        return funcion(*args, **kwargs)
+
+    return envoltura
 
 
 REGLAS_ESTILO_BASE = (
@@ -1136,18 +1153,26 @@ def generar_respuesta_ia(usuario: dict[str, Any], mensaje: str, contexto: str, t
         f"Mensaje actual del usuario: {mensaje}"
     )
     herramientas = construir_herramientas_reservas(usuario["nombre"], telefono)
-    try:
-        response = gemini_client.models.generate_content(
-            model="gemini-3.5-flash-lite",
-            contents=prompt,
-            config=types.GenerateContentConfig(tools=herramientas),
-        )
-        texto_bruto = response.text or mensaje_fallback(telefono)
-        texto_final = limpiar_saludo_repetido(texto_bruto, usuario["nombre"], permitir_saludo)
-        registrar_turno_sesion(telefono, mensaje, texto_final)
-        return texto_final
-    except Exception:
-        return mensaje_fallback(telefono)
+    ultimo_error = ""
+    for intento in range(2):  # un reintento automático ante fallos momentáneos del modelo
+        try:
+            response = gemini_client.models.generate_content(
+                model="gemini-3.5-flash-lite",
+                contents=prompt,
+                config=types.GenerateContentConfig(tools=herramientas),
+            )
+            texto_bruto = (response.text or "").strip()
+            if not texto_bruto:
+                raise RuntimeError("Respuesta vacía del modelo")
+            texto_final = limpiar_saludo_repetido(texto_bruto, usuario["nombre"], permitir_saludo)
+            registrar_turno_sesion(telefono, mensaje, texto_final)
+            return texto_final
+        except Exception as exc:  # noqa: BLE001
+            ultimo_error = f"{type(exc).__name__}: {exc}"
+            print(f"[agente] Intento {intento + 1}/2 falló: {ultimo_error[:300]}")
+            time.sleep(1.2)
+    panel.marcar_error(ultimo_error)
+    return mensaje_fallback(telefono)
 
 
 async def enviar_whatsapp(telefono: str, texto: str) -> None:
@@ -1242,19 +1267,25 @@ async def generar_voz_neuronal(body: TTSRequest) -> Response:
 
 
 @app.post("/test-chat")
-async def test_chat(body: TestChatRequest) -> dict[str, Any]:
+async def test_chat(body: TestChatRequest, request: Request) -> dict[str, Any]:
     """Endpoint para conversar con el agente desde la interfaz web o pruebas."""
     idioma = "es" if es_numero_dominicano(body.telefono) else "en"
     usuario = obtener_usuario_autorizado(body.telefono)
     if not usuario:
         raise HTTPException(status_code=403, detail=mensaje_no_autorizado(body.telefono))
+    panel.iniciar_medicion()
     contexto = obtener_contexto_spa()
     respuesta = generar_respuesta_ia(usuario, body.mensaje, contexto, body.telefono)
+    panel.registrar_conversacion(
+        supabase_client, body.telefono, usuario, body.mensaje, respuesta,
+        user_agent=request.headers.get("user-agent", ""), canal="web_texto", idioma=idioma,
+    )
     return {"usuario": usuario["nombre"], "idioma": idioma, "respuesta": respuesta}
 
 
 @app.post("/test-audio")
 async def test_audio(
+    request: Request,
     telefono: str = Form(...),
     audio: UploadFile = File(...),
 ) -> dict[str, Any]:
@@ -1267,6 +1298,7 @@ async def test_audio(
         raise HTTPException(status_code=503, detail=mensaje_fallback(telefono))
     audio_bytes = await audio.read()
     mime_type = audio.content_type or "audio/webm"
+    panel.iniciar_medicion()
     contexto = obtener_contexto_spa()
     ahora_rd = fecha_hora_rd().strftime("%Y-%m-%d %H:%M (UTC-4, República Dominicana)")
     regla_idioma = _instruccion_idioma(telefono)
@@ -1287,22 +1319,35 @@ async def test_audio(
         f"{regla_saludo}"
     )
     herramientas = construir_herramientas_reservas(usuario["nombre"], telefono)
-    try:
-        response = gemini_client.models.generate_content(
-            model="gemini-3.5-flash-lite",
-            contents=[prompt, types.Part.from_bytes(data=audio_bytes, mime_type=mime_type)],
-            config=types.GenerateContentConfig(tools=herramientas),
-        )
-        texto_bruto = response.text or mensaje_fallback(telefono)
-        texto_final = limpiar_saludo_repetido(texto_bruto, usuario["nombre"], permitir_saludo)
-        registrar_turno_sesion(telefono, "[Nota de voz]", texto_final)
-        return {
-            "usuario": usuario["nombre"],
-            "idioma": idioma,
-            "respuesta": texto_final,
-        }
-    except Exception:
-        return {"usuario": usuario["nombre"], "idioma": idioma, "respuesta": mensaje_fallback(telefono)}
+    ultimo_error = ""
+    for intento in range(2):  # un reintento automático ante fallos momentáneos del modelo
+        try:
+            response = gemini_client.models.generate_content(
+                model="gemini-3.5-flash-lite",
+                contents=[prompt, types.Part.from_bytes(data=audio_bytes, mime_type=mime_type)],
+                config=types.GenerateContentConfig(tools=herramientas),
+            )
+            texto_bruto = (response.text or "").strip()
+            if not texto_bruto:
+                raise RuntimeError("Respuesta vacía del modelo")
+            texto_final = limpiar_saludo_repetido(texto_bruto, usuario["nombre"], permitir_saludo)
+            registrar_turno_sesion(telefono, "[Nota de voz]", texto_final)
+            panel.registrar_conversacion(
+                supabase_client, telefono, usuario, "[Nota de voz]", texto_final,
+                user_agent=request.headers.get("user-agent", ""), canal="web_voz", idioma=idioma,
+            )
+            return {"usuario": usuario["nombre"], "idioma": idioma, "respuesta": texto_final}
+        except Exception as exc:  # noqa: BLE001
+            ultimo_error = f"{type(exc).__name__}: {exc}"
+            print(f"[agente-voz] Intento {intento + 1}/2 falló: {ultimo_error[:300]}")
+            time.sleep(1.2)
+    panel.marcar_error(ultimo_error)
+    texto_error = mensaje_fallback(telefono)
+    panel.registrar_conversacion(
+        supabase_client, telefono, usuario, "[Nota de voz]", texto_error,
+        user_agent=request.headers.get("user-agent", ""), canal="web_voz", idioma=idioma,
+    )
+    return {"usuario": usuario["nombre"], "idioma": idioma, "respuesta": texto_error}
 
 
 @app.get("/webhook/whatsapp")
@@ -1337,7 +1382,24 @@ async def handle_whatsapp_message(request: Request) -> dict[str, str]:
         await enviar_whatsapp(telefono, mensaje_no_autorizado(telefono))
         return {"status": "unauthorized"}
 
+    panel.iniciar_medicion()
     contexto = obtener_contexto_spa()
     respuesta = generar_respuesta_ia(usuario, texto, contexto, telefono)
+    panel.registrar_conversacion(
+        supabase_client, telefono, usuario, texto, respuesta, canal="whatsapp",
+        idioma="es" if es_numero_dominicano(telefono) else "en",
+    )
     await enviar_whatsapp(telefono, respuesta)
     return {"status": "sent"}
+
+
+# Panel de administración y analítica (/admin y alias /dashboard) protegido con clave
+panel.configurar(lambda: supabase_client, APP_VERSION)
+app.include_router(panel.router)
+
+
+@app.get("/dashboard", include_in_schema=False)
+@app.get("/dashboard/", include_in_schema=False)
+async def dashboard_alias() -> RedirectResponse:
+    """Alias amigable /dashboard que dirige al panel de administración y analítica."""
+    return RedirectResponse(url="/admin", status_code=302)
